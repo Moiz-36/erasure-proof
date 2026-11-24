@@ -1,0 +1,102 @@
+"""Qdrant adapter."""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Iterator, Sequence
+
+from qdrant_client import QdrantClient, models
+
+from erasure_proof.records import Chunk
+
+# Qdrant point IDs must be UUIDs or integers. Deriving them from chunk_id with uuid5 means the
+# same chunk always gets the same point ID, so deletes and re-embeds can address it directly.
+_POINT_NAMESPACE = uuid.UUID("6f1c3f0e-8a52-4c6e-9d1b-2b7f5f0e3a41")
+_SCROLL_PAGE = 256
+
+
+def point_id(chunk_id: str) -> str:
+    return str(uuid.uuid5(_POINT_NAMESPACE, chunk_id))
+
+
+class QdrantStore:
+    def __init__(self, client: QdrantClient, collection: str = "documents") -> None:
+        self.client = client
+        self.collection = collection
+
+    @classmethod
+    def connect(cls, url: str | None = None, collection: str = "documents") -> QdrantStore:
+        """Connect to a Qdrant server, or to an in-memory instance when url is None or ':memory:'."""
+        if url is None or url == ":memory:":
+            return cls(QdrantClient(location=":memory:"), collection)
+        return cls(QdrantClient(url=url), collection)
+
+    @property
+    def location(self) -> str:
+        return f"qdrant:{self.collection}"
+
+    def recreate(self, dim: int) -> None:
+        if self.client.collection_exists(self.collection):
+            self.client.delete_collection(self.collection)
+        self.client.create_collection(
+            self.collection,
+            vectors_config=models.VectorParams(size=dim, distance=models.Distance.COSINE),
+        )
+
+    def upsert(self, chunks: Sequence[Chunk], vectors: Sequence[Sequence[float]]) -> None:
+        if len(chunks) != len(vectors):
+            raise ValueError(f"{len(chunks)} chunks but {len(vectors)} vectors")
+        self.client.upsert(
+            self.collection,
+            points=[
+                models.PointStruct(id=point_id(c.chunk_id), vector=list(v), payload=c.to_payload())
+                for c, v in zip(chunks, vectors, strict=True)
+            ],
+            wait=True,
+        )
+
+    def search(self, vector: Sequence[float], k: int = 5) -> list[tuple[Chunk, float]]:
+        response = self.client.query_points(
+            self.collection, query=list(vector), limit=k, with_payload=True
+        )
+        return [(Chunk.from_payload(p.payload or {}), p.score) for p in response.points]
+
+    def iter_chunks(self) -> Iterator[Chunk]:
+        offset = None
+        while True:
+            points, offset = self.client.scroll(
+                self.collection,
+                limit=_SCROLL_PAGE,
+                offset=offset,
+                with_payload=True,
+                with_vectors=False,
+            )
+            for p in points:
+                yield Chunk.from_payload(p.payload or {})
+            if offset is None:
+                return
+
+    def count(self) -> int:
+        return self.client.count(self.collection, exact=True).count
+
+    def delete_chunks(self, chunk_ids: Sequence[str]) -> None:
+        if not chunk_ids:
+            return
+        self.client.delete(
+            self.collection,
+            points_selector=models.PointIdsList(points=[point_id(c) for c in chunk_ids]),
+            wait=True,
+        )
+
+    def delete_by_owner(self, owner_id: str) -> int:
+        """Delete every point whose metadata names this owner. Returns how many were deleted."""
+        owner_filter = models.Filter(
+            must=[models.FieldCondition(key="owner_id", match=models.MatchValue(value=owner_id))]
+        )
+        n = self.client.count(self.collection, count_filter=owner_filter, exact=True).count
+        self.client.delete(
+            self.collection,
+            points_selector=models.FilterSelector(filter=owner_filter),
+            wait=True,
+        )
+        return n

@@ -1,0 +1,11 @@
+services:
+  qdrant:
+    # Pinned to the same minor version as qdrant-client in uv.lock.
+    image: qdrant/qdrant:v1.20.2
+    ports:
+      - "6333:6333" # REST
+      - "6334:6334" # gRPC
+    volumes:
+      # Kept on disk on purpose: Phase 3 inspects storage to check that deleted points are
+      # physically gone, not just hidden.
+      - ./data/qdrant:/qdrant/storage

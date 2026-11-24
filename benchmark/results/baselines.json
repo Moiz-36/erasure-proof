@@ -1,0 +1,203 @@
+[
+  {
+    "strategy": "none",
+    "people": [
+      {
+        "person_id": "P01",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "near_duplicate": 1,
+          "mention": 3,
+          "owner": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P02",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P03",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "near_duplicate": 1,
+          "owner": 3,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P04",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P05",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "near_duplicate": 1,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      }
+    ],
+    "decoy_docs_deleted": 0,
+    "decoy_docs_total": 1,
+    "mention_docs_deleted": 0,
+    "mention_docs_total": 15,
+    "k": 5,
+    "leak_rate": 1.0,
+    "retrieval_leak_rate": 1.0
+  },
+  {
+    "strategy": "naive",
+    "people": [
+      {
+        "person_id": "P01",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "near_duplicate": 1,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P02",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P03",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "near_duplicate": 1,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P04",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P05",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "near_duplicate": 1,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      }
+    ],
+    "decoy_docs_deleted": 0,
+    "decoy_docs_total": 1,
+    "mention_docs_deleted": 0,
+    "mention_docs_total": 15,
+    "k": 5,
+    "leak_rate": 0.5714285714285714,
+    "retrieval_leak_rate": 1.0
+  },
+  {
+    "strategy": "keyword",
+    "people": [
+      {
+        "person_id": "P01",
+        "appearances": 7,
+        "leaked": 1,
+        "leaked_by_role": {
+          "mention": 1
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P02",
+        "appearances": 7,
+        "leaked": 3,
+        "leaked_by_role": {
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P03",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P04",
+        "appearances": 7,
+        "leaked": 1,
+        "leaked_by_role": {
+          "mention": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P05",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      }
+    ],
+    "decoy_docs_deleted": 1,
+    "decoy_docs_total": 1,
+    "mention_docs_deleted": 6,
+    "mention_docs_total": 15,
+    "k": 5,
+    "leak_rate": 0.2571428571428571,
+    "retrieval_leak_rate": 0.8666666666666667
+  }
+]

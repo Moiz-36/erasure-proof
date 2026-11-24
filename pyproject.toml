@@ -1,0 +1,36 @@
+[project]
+name = "erasure-proof"
+version = "0.1.0"
+description = "Erase one person from a RAG system and prove they are gone."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "faker>=40.54.0",
+    "qdrant-client>=1.20.0",
+    "sentence-transformers>=6.3.0",
+    "typer>=0.29.2",
+]
+
+[project.scripts]
+erasure-proof = "erasure_proof.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/erasure_proof"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]

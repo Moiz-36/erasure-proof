@@ -1,0 +1,33 @@
+# Erasure Proof
+
+Erase one person from a RAG system, check that nothing about them can still be retrieved,
+and write a deletion report that can't be quietly edited.
+
+> **Status: Phase 1 (Foundations).** The benchmark baselines run; the tool itself does not exist
+> yet. See [DECISIONS.md](DECISIONS.md) for every design choice so far.
+
+## Quick start (Phase 1)
+
+```bash
+uv sync
+
+# 1. Generate the synthetic fake-company dataset (no real personal data)
+uv run python -m benchmark generate
+
+# 2. Measure how much of each planted person survives naive and keyword deletes
+uv run python -m benchmark baseline
+
+# Optional: run against a real Qdrant server instead of in-memory mode
+docker compose up -d
+uv run python -m benchmark baseline --qdrant-url http://localhost:6333
+
+# Small retrieval demo over the dataset
+uv run erasure-proof index
+uv run erasure-proof ask "What do we know about <a name from data/dataset/people.json>?"
+```
+
+## Tests
+
+```bash
+uv run pytest
+```

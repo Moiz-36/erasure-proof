@@ -1,0 +1,102 @@
+"""Benchmark commands: `python -m benchmark generate` and `python -m benchmark baseline`."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from benchmark.baselines import STRATEGIES
+from benchmark.dataset import Dataset, Generator
+from benchmark.measure import Result, measure
+from erasure_proof.embed import SentenceTransformerEmbedder
+from erasure_proof.ingest import index, to_chunks
+from erasure_proof.stores.qdrant import QdrantStore
+
+app = typer.Typer(no_args_is_help=True)
+DEFAULT_DATASET = Path("data/dataset")
+
+
+@app.command()
+def generate(
+    out: Path = DEFAULT_DATASET,
+    seed: int = 7,
+    people: int = 5,
+    docs: int = 50,
+) -> None:
+    """Write documents.jsonl, ground_truth.jsonl and people.json."""
+    dataset = Generator(seed).generate(n_people=people, n_docs=docs)
+    dataset.save(out)
+    typer.echo(
+        f"{len(dataset.documents)} documents, {len(dataset.planted)} planted people, "
+        f"{len(dataset.appearances)} ground-truth appearances -> {out}"
+    )
+
+
+@app.command()
+def baseline(
+    dataset_dir: Annotated[Path, typer.Option("--dataset")] = DEFAULT_DATASET,
+    strategy: Annotated[list[str], typer.Option(help="Repeat to run several.")] = [  # noqa: B006
+        "none",
+        "naive",
+        "keyword",
+    ],
+    qdrant_url: Annotated[str, typer.Option(envvar="QDRANT_URL")] = ":memory:",
+    k: int = 5,
+    out: Path = Path("benchmark/results/baselines.json"),
+) -> None:
+    """Index the dataset, apply each strategy to every planted person, measure what survives."""
+    unknown = set(strategy) - STRATEGIES.keys()
+    if unknown:
+        raise typer.BadParameter(f"unknown strategies: {sorted(unknown)}")
+
+    dataset = Dataset.load(dataset_dir)
+    embedder = SentenceTransformerEmbedder()
+    chunks = to_chunks([asdict(d) for d in dataset.documents])
+    vectors = embedder.embed([c.text for c in chunks])  # embed once, re-index per strategy
+    store = QdrantStore.connect(qdrant_url, collection="benchmark")
+
+    results = []
+    for name in strategy:
+        index(store, embedder, chunks, vectors)
+        STRATEGIES[name](store, dataset.planted)
+        results.append(measure(name, store, embedder, dataset, k))
+
+    _print_table(results)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps([r.to_dict() for r in results], indent=2), encoding="utf-8")
+    typer.echo(f"\nDetails per person -> {out}   (Qdrant: {qdrant_url})")
+
+
+def _print_table(results: list[Result]) -> None:
+    rows = [
+        (
+            "strategy",
+            "appearances leaked",
+            f"probe queries leaking (top-{results[0].k})",
+            "decoy docs deleted",
+            "mention docs deleted",
+        )
+    ]
+    for r in results:
+        rows.append(
+            (
+                r.strategy,
+                f"{r.leaked}/{r.appearances} ({r.leak_rate:.0%})",
+                f"{r.queries_leaking}/{r.queries} ({r.retrieval_leak_rate:.0%})",
+                f"{r.decoy_docs_deleted}/{r.decoy_docs_total}",
+                f"{r.mention_docs_deleted}/{r.mention_docs_total}",
+            )
+        )
+    widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
+    for i, row in enumerate(rows):
+        typer.echo("  ".join(cell.ljust(w) for cell, w in zip(row, widths, strict=True)))
+        if i == 0:
+            typer.echo("  ".join("-" * w for w in widths))
+
+
+if __name__ == "__main__":
+    app()
