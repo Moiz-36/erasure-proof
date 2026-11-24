@@ -1,4 +1,4 @@
-"""Benchmark commands: `python -m benchmark generate` and `python -m benchmark baseline`."""
+"""Benchmark commands: `python -m benchmark generate | baseline | find`."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ import typer
 
 from benchmark.baselines import STRATEGIES
 from benchmark.dataset import Dataset, Generator
+from benchmark.find_eval import FindResult, evaluate_find
 from benchmark.measure import Result, measure
 from erasure_proof.embed import SentenceTransformerEmbedder
 from erasure_proof.ingest import index, to_chunks
@@ -69,6 +70,42 @@ def baseline(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps([r.to_dict() for r in results], indent=2), encoding="utf-8")
     typer.echo(f"\nDetails per person -> {out}   (Qdrant: {qdrant_url})")
+
+
+@app.command("find")
+def find_cmd(
+    dataset_dir: Annotated[Path, typer.Option("--dataset")] = DEFAULT_DATASET,
+    qdrant_url: Annotated[str, typer.Option(envvar="QDRANT_URL")] = ":memory:",
+    out: Path = Path("benchmark/results/find.json"),
+) -> None:
+    """Index the dataset, run Find for every planted person, score it against the ground truth."""
+    dataset = Dataset.load(dataset_dir)
+    embedder = SentenceTransformerEmbedder()
+    store = QdrantStore.connect(qdrant_url, collection="benchmark")
+    index(store, embedder, to_chunks([asdict(d) for d in dataset.documents]))
+
+    result = evaluate_find([store], dataset)
+    _print_find(result)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result.to_dict(), indent=2), encoding="utf-8")
+    typer.echo(f"\nDetails per person -> {out}   (Qdrant: {qdrant_url})")
+
+
+def _print_find(r: FindResult) -> None:
+    n = r.appearances
+    high = sum(p.found_high for p in r.people)
+    review = sum(p.found_review for p in r.people)
+    typer.echo(f"Find recall (high confidence)  {high}/{n} ({r.recall_high:.0%})")
+    typer.echo(f"Find recall (high + review)    {high + review}/{n} ({r.recall_any:.0%})")
+    typer.echo(f"False positives, high          {r.fp_high}")
+    typer.echo(f"False positives, review        {r.fp_review}")
+    typer.echo(f"Review load (documents)        {r.review_load}")
+    for p in r.people:
+        if p.missed or p.fp_high or p.fp_review:
+            typer.echo(
+                f"  {p.person_id}: missed {p.missed or '-'}  "
+                f"fp_high {p.fp_high or '-'}  fp_review {p.fp_review or '-'}"
+            )
 
 
 def _print_table(results: list[Result]) -> None:

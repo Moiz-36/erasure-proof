@@ -1,0 +1,61 @@
+{
+  "people": [
+    {
+      "person_id": "P01",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "fp_high": [],
+      "fp_review": [
+        "doc-0026"
+      ]
+    },
+    {
+      "person_id": "P02",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P03",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P04",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P05",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "fp_high": [],
+      "fp_review": []
+    }
+  ],
+  "recall_high": 0.7142857142857143,
+  "recall_any": 1.0,
+  "fp_high": 0,
+  "fp_review": 1,
+  "review_load": 11
+}

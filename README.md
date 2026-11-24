@@ -3,8 +3,8 @@
 Erase one person from a RAG system, check that nothing about them can still be retrieved,
 and write a deletion report that can't be quietly edited.
 
-> **Status: Phase 1 (Foundations).** The benchmark baselines run; the tool itself does not exist
-> yet. See [DECISIONS.md](DECISIONS.md) for every design choice so far.
+> **Status: Phase 2 (Find).** The baselines run, and Find (person profile, metadata and content
+> matching) is measured against the ground truth. Erase, Verify and the report don't exist yet. See [DECISIONS.md](DECISIONS.md) for every design choice so far.
 
 ## Quick start (Phase 1)
 
@@ -16,6 +16,9 @@ uv run python -m benchmark generate
 
 # 2. Measure how much of each planted person survives naive and keyword deletes
 uv run python -m benchmark baseline
+
+# 3. Measure Find recall and precision against the ground truth
+uv run python -m benchmark find
 
 # Optional: run against a real Qdrant server instead of in-memory mode
 docker compose up -d

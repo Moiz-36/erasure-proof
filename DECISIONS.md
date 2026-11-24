@@ -192,6 +192,50 @@ the real test.
 
 ---
 
+## 009 — Find confidence: high needs a strong identifier in the same chunk
+
+**Status:** Proposed (settle in Phase 2). Built in `src/erasure_proof/find/`.
+
+**Decision so far:**
+- **high**: the chunk is tagged with the person's customer ID, or it contains one of their
+  strong identifiers (email, phone, IBAN, customer ID). Erase will act only on high hits.
+- **review**: the chunk contains only name forms. It might be a namesake, so it goes to a human
+  review list, and Erase leaves it alone.
+- "Nearby" means "in the same chunk" for now. Chunks are a few lines long (004). Once long
+  documents are split, it becomes a character window.
+- Content matching searches for the person's known identifiers with tolerant regexes. It
+  doesn't extract every email or phone from the text and compare them, so an over-greedy
+  extractor can't hide a real mention.
+
+**Rejected:** treating a full-name match as high. That is exactly how the keyword baseline
+deleted the decoy.
+
+**Bug the tests caught:** dots are allowed between name parts ("F.Hernandez"), so
+"Fred Hernandez" also matched `fred.hernandez` inside the *namesake's* email. Names now can't
+touch an `@`. Redacting half an email address would have been a silent Erase bug.
+
+**Open for you:**
+- 10 of 35 real appearances land in review (name-only meeting notes and emails). That is the
+  price of zero high false positives. Is a review list of 11 documents for 5 people acceptable,
+  or should a full name plus "no other person with that name in the store" count as high?
+  That would need a name-collision check, and it would get the decoy case wrong whenever the
+  namesake isn't indexed yet.
+
+### Phase 2: first Find numbers (50-doc dataset, seed 7, in-memory Qdrant)
+
+| Metric | Result |
+|---|---|
+| Find recall, high confidence | 25/35 (71%) |
+| Find recall, high + review | 35/35 (100%) |
+| False positives, high (would delete someone else's data) | 0 |
+| False positives, review | 1 (the decoy namesake's CRM note) |
+| Human review load | 11 documents |
+
+Same limit as 008: the templates are known, so 100% here is a ceiling. The LLM-paraphrased,
+2,000-document dataset is the real measurement.
+
+---
+
 ## Open questions
 
 - [ ] Does Qdrant's delete physically remove data, and when? Check segments, the write-ahead
