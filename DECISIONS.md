@@ -117,6 +117,47 @@ the benchmark honest.
 
 ---
 
+## 007 — Answer generation: a local model through Ollama, default gemma3:4b
+
+**Status:** Proposed (settle before the RAG probe in Phase 3). Local + Ollama is decided; the
+model is not.
+
+**Decision so far:** `erasure_proof/generate.py` sends the top-k chunks to Ollama's
+`/api/generate` with temperature 0 and a fixed seed, using only the standard library (no new
+dependency). The prompt tells the model to use only the numbered passages and to say when it
+doesn't know.
+
+**Model options (all already installed locally):**
+- `gemma3:4b` (current default): about 6–13 s per answer on this laptop, answers in German and
+  English.
+- `llama3.1:8b`: likely better answers and German, about twice as slow. The probe runs several
+  questions per person, so speed adds up at 50 people.
+- `mistral:7b`, `phi:3b`: not tested.
+
+**Rejected:** hosted LLM APIs, for the same reason as hosted embeddings (002).
+
+**Why determinism matters:** the RAG probe checks the answer for the person's data. If the
+answer changes between runs, a probe could pass once and fail the next time for no reason.
+
+**First observation (2026-11-24):** asked "What do we know about Fred Hernandez?", the model
+returned P01's email and IBAN *and* the decoy namesake's email and IBAN, as if they were one
+person. That is the same-name problem showing up in the answer, not just in retrieval, and a
+good demo-video moment.
+
+**German test (2026-11-24), same 5 chunks for every model:**
+- `gemma3:4b`: "Ich weiß es nicht." A false "clean" answer. As a probe this is the dangerous
+  failure: the data is retrievable, but the probe would report no leak.
+- `llama3.1:8b`: full answer with P01's email and IBAN, and noticed the decoy's IBAN "doesn't
+  match".
+- `mistral:7b`: full answer, cites doc IDs, mixes in the decoy's call with Jessica Serrano.
+- Timings in this test included loading the model cold, so they don't compare speeds yet.
+
+**Consequence for Verify:** a model that refuses to answer makes a leak probe pass falsely, so
+the probe must not rely only on the answer text. Retrieval results checked against the ground
+truth stay the main measure (006), and the answer check comes on top of them.
+
+---
+
 ## Open questions
 
 - [ ] Does Qdrant's delete physically remove data, and when? Check segments, the write-ahead
@@ -127,8 +168,12 @@ the benchmark honest.
   list, and record why keeping that list is justified. (Phase 3)
 - [ ] The semantic cache: invalidate entries by the source chunks they came from, not only by
   text match. (Phase 2)
-- [ ] The RAG demo only retrieves chunks so far. Add answer generation with a local model,
-  for example through Ollama, so the RAG probe can check answers. (Phase 1 or 2)
+- [x] The RAG demo only retrieves chunks so far. Add answer generation with a local model,
+  for example through Ollama, so the RAG probe can check answers. Done 2026-11-24, see 007.
+- [x] A German question ("Was wissen wir über Fred Hernandez?") got "Ich weiß es nicht" while
+  the English one answered. Is that retrieval or the 4B model? **It's the model** (checked
+  2026-11-24 against the Qdrant server): both questions retrieve the same 5 chunks in the same
+  order, and llama3.1 and mistral answer the German question fully. Feeds into 007.
 
 ---
 

@@ -8,6 +8,7 @@ from typing import Annotated
 import typer
 
 from erasure_proof.embed import SentenceTransformerEmbedder
+from erasure_proof.generate import DEFAULT_MODEL, DEFAULT_OLLAMA_URL, OllamaGenerator
 from erasure_proof.ingest import index as index_chunks
 from erasure_proof.ingest import load_documents, to_chunks
 from erasure_proof.stores.qdrant import QdrantStore
@@ -35,14 +36,27 @@ def index(
 def ask(
     question: str,
     k: Annotated[int, typer.Option(help="How many chunks to retrieve.")] = 5,
+    answer: Annotated[
+        bool, typer.Option(help="Generate an answer with a local Ollama model.")
+    ] = True,
+    model: Annotated[str, typer.Option(envvar="OLLAMA_MODEL")] = DEFAULT_MODEL,
+    ollama_url: Annotated[str, typer.Option(envvar="OLLAMA_URL")] = DEFAULT_OLLAMA_URL,
     qdrant_url: QdrantUrl = "http://localhost:6333",
 ) -> None:
-    """Retrieve the chunks a RAG pipeline would answer this question from."""
+    """Answer a question the way the RAG pipeline would, and show the chunks it used."""
     embedder = SentenceTransformerEmbedder()
     store = QdrantStore.connect(qdrant_url)
-    for rank, (chunk, score) in enumerate(store.search(embedder.embed([question])[0], k), 1):
-        typer.echo(f"\n#{rank}  score={score:.3f}  {chunk.doc_id}  owner={chunk.owner_id}")
+    hits = store.search(embedder.embed([question])[0], k)
+    for rank, (chunk, score) in enumerate(hits, 1):
+        typer.echo(f"\n[{rank}]  score={score:.3f}  {chunk.doc_id}  owner={chunk.owner_id}")
         typer.echo(chunk.text)
+    if answer:
+        generator = OllamaGenerator(model=model, url=ollama_url)
+        try:
+            text = generator.answer(question, [chunk for chunk, _ in hits])
+        except RuntimeError as e:
+            raise typer.BadParameter(str(e), param_hint="--ollama-url") from e
+        typer.echo(f"\nAnswer ({model}):\n{text}")
 
 
 if __name__ == "__main__":
