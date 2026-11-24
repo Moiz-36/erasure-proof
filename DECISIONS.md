@@ -158,6 +158,40 @@ truth stay the main measure (006), and the answer check comes on top of them.
 
 ---
 
+## 008 — The person profile: strong vs weak variants, matched by key
+
+**Status:** Proposed (settle in Phase 2). Built in `src/erasure_proof/profile.py`.
+
+**Decision so far:**
+- Each variant is **strong** (email, phone, IBAN, customer ID: unique to one person) or
+  **weak** (name forms: two people can share them). Find will treat a weak hit as high
+  confidence only with a strong identifier nearby. Otherwise it goes to human review.
+- Matching compares **keys**, not raw text: email lower-cased, phone reduced to the national
+  digits, IBAN without spaces, names case-folded with ü→ue and dots removed. So
+  "FRED.HERNANDEZ@EXAMPLE.NET" doesn't need its own variant.
+- The profile is built only from what the request contains. It never imports the benchmark
+  generator, so the ground-truth test (`test_every_planted_surface_form_is_matched`) is a real
+  check.
+
+**Choices for you to confirm:**
+1. **No gender input.** Every salutation (Mr/Ms/Mrs/Herr/Frau + surname) is generated. Asking an
+   erasure requester for extra personal data goes the wrong way under data minimisation, and
+   salutations are weak, so a wrong-gender form can't trigger a delete on its own.
+   *Alternative:* take an optional gender to cut false review items.
+2. **No surname on its own.** "Jones" alone would flag every Jones in the company. A surname
+   counts only with a first name, an initial or a salutation. *Cost:* "talked to Jones today"
+   is missed. Measure how often that happens once the LLM-paraphrased dataset exists.
+3. **Umlauts:** both spellings are generated ("Mueller" and "Muller"), not just the
+   correct one.
+4. **Not handled yet:** nicknames (Bob/Robert), Gmail dot and plus aliases, typos. Typos
+   need fuzzy matching (rapidfuzz) in Find, not more variants.
+
+**Honest limit:** variant recall is 100% on the current dataset, but I wrote the variant rules
+knowing which forms the generator produces. The LLM-paraphrased documents (003, "Later") are
+the real test.
+
+---
+
 ## Open questions
 
 - [ ] Does Qdrant's delete physically remove data, and when? Check segments, the write-ahead
