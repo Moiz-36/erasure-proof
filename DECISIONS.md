@@ -236,6 +236,50 @@ Same limit as 008: the templates are known, so 100% here is a ceiling. The LLM-p
 
 ---
 
+## 010 — The full-size dataset: LLM paraphrasing behind placeholders, plus hard forms
+
+**Status:** Proposed (settle in Phase 2). Built in `benchmark/dataset.py` and
+`benchmark/paraphrase.py`. This is the "Later" part of 003.
+
+**Size:** 2,000 documents, 50 planted people, 5 decoys (namesakes of P01–P05), 20 staff.
+That gives 355 ground-truth appearances.
+
+**How the LLM is used without breaking the ground truth:**
+1. Every identifier in a document (all names, emails, phones and IBANs of every person and staff
+   member) is swapped for a token like `⟦3⟧`. Longest first, so "Herr Schmidt" becomes one token.
+2. The model (`gemma3:4b`) rewrites the masked text: same language, same facts, different
+   wording.
+3. The tokens are swapped back. If the model dropped a token or invented one, the rewrite is
+   thrown away (one retry with another seed, then the template text is kept). Repeating a
+   token is allowed; it just adds another mention.
+4. Forwards are rebuilt from their (paraphrased) original ticket, so they stay true
+   near-duplicates.
+5. Every model answer is cached in `data/dataset/paraphrase_cache.jsonl`, which is committed.
+   Rebuilding the dataset needs no Ollama and gives the same bytes.
+
+**Why placeholders and not "let the LLM write freely, then fix the ground truth":** a model
+writing freely invents forms ("Fred", "Mr H.") that nobody planted. You'd have to label them by
+hand, and a wrong label makes every number wrong (003). With placeholders the model can't
+touch identifiers at all.
+
+**The trade-off:** the LLM varies the *prose*, not the *names*. Hard name forms are planted
+deliberately instead: 30% of name mentions use a form the profile may not cover, and each is
+tagged in the ground truth (`form`):
+`reversed` ("Schmidt, Anna"), `lowercase`, `nickname` ("Kathi" for Katharina), `typo`
+("Schmdit"), `surname_only` ("Schmidt"). Find recall is now reported per form, so the misses
+show up in the numbers instead of being designed away.
+
+**Choices for you to confirm:**
+1. `gemma3:4b` for paraphrasing: about 10 s per document and it kept every token in testing.
+   `llama3.1:8b` took 20–65 s and repeated tokens. Paraphrasing isn't the probe model (007),
+   so speed wins here.
+2. Only the ~305 documents that contain people are paraphrased. The ~1,645 filler documents stay
+   on templates (that would be about 5 more hours on this laptop). `--paraphrase-fillers` turns
+   it on. *Cost:* fillers are repetitive, which makes retrieval look easier than it is.
+3. Hard-form rate of 30%: a guess, not measured from real data. Say so in the README.
+
+---
+
 ## Open questions
 
 - [ ] Does Qdrant's delete physically remove data, and when? Check segments, the write-ahead

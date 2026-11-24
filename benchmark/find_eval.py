@@ -41,6 +41,7 @@ class PersonFind:
     found_review: int
     missed: list[str]  # doc_ids
     missed_by_role: dict[str, int]
+    by_form: dict[str, list[int]]  # form -> [found (any confidence), total]
     fp_high: list[str]  # doc_ids flagged high that don't contain this person
     fp_review: list[str]
 
@@ -67,6 +68,16 @@ class FindResult:
     def recall_any(self) -> float:
         return (self._sum("found_high") + self._sum("found_review")) / self.appearances
 
+    def recall_by_form(self) -> dict[str, tuple[int, int]]:
+        """form -> (found, total), summed over people."""
+        out: dict[str, list[int]] = {}
+        for p in self.people:
+            for form, (found, total) in p.by_form.items():
+                acc = out.setdefault(form, [0, 0])
+                acc[0] += found
+                acc[1] += total
+        return {f: (a, b) for f, (a, b) in sorted(out.items())}
+
     @property
     def fp_high(self) -> int:
         return self._sum("fp_high")
@@ -86,6 +97,7 @@ class FindResult:
             "fp_high": self.fp_high,
             "fp_review": self.fp_review,
             "review_load": self.review_load,
+            "recall_by_form": self.recall_by_form(),
         }
 
 
@@ -106,6 +118,13 @@ def evaluate_find(stores: Sequence[Store], dataset: Dataset) -> FindResult:
         for d in missed:
             missed_by_role[truth[d]] = missed_by_role.get(truth[d], 0) + 1
 
+        forms = {a.doc_id: a.form for a in dataset.appearances if a.person_id == p.person_id}
+        by_form: dict[str, list[int]] = {}
+        for d, form in forms.items():
+            counts = by_form.setdefault(form, [0, 0])
+            counts[0] += d in flagged
+            counts[1] += 1
+
         result.people.append(
             PersonFind(
                 person_id=p.person_id,
@@ -114,6 +133,7 @@ def evaluate_find(stores: Sequence[Store], dataset: Dataset) -> FindResult:
                 found_review=sum(1 for d in truth if flagged.get(d) == "review"),
                 missed=missed,
                 missed_by_role=missed_by_role,
+                by_form=by_form,
                 fp_high=sorted(d for d, c in flagged.items() if d not in truth and c == "high"),
                 fp_review=sorted(d for d, c in flagged.items() if d not in truth and c == "review"),
             )

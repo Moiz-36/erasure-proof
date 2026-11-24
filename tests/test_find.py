@@ -95,7 +95,8 @@ def test_namesake_with_other_contacts_goes_to_review():
 def test_find_on_dataset_never_flags_someone_else_high(store, dataset):
     result = evaluate_find([store], dataset)
     assert result.fp_high == 0
-    assert result.recall_any == 1.0
+    found, total = result.recall_by_form()["standard"]
+    assert found == total  # every standard-form appearance is flagged (hard forms may be missed)
     decoy_docs = {a.doc_id for a in dataset.appearances if a.role == "decoy"}
     assert decoy_docs <= {d for p in result.people for d in p.fp_review}
 

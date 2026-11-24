@@ -25,16 +25,38 @@ DEFAULT_DATASET = Path("data/dataset")
 def generate(
     out: Path = DEFAULT_DATASET,
     seed: int = 7,
-    people: int = 5,
-    docs: int = 50,
+    people: int = 50,
+    docs: int = 2000,
+    staff: int = 20,
+    decoys: Annotated[int, typer.Option(help="Namesakes of the first planted people.")] = 5,
+    paraphrase: Annotated[
+        str | None, typer.Option(help="Ollama model that rewrites the prose, e.g. gemma3:4b.")
+    ] = None,
+    paraphrase_fillers: bool = False,
 ) -> None:
     """Write documents.jsonl, ground_truth.jsonl and people.json."""
-    dataset = Generator(seed).generate(n_people=people, n_docs=docs)
+    paraphraser = None
+    if paraphrase:
+        from benchmark.paraphrase import OllamaParaphraser
+
+        paraphraser = OllamaParaphraser(model=paraphrase, cache_path=out / "paraphrase_cache.jsonl")
+    gen = Generator(seed)
+    dataset = gen.generate(
+        n_people=people,
+        n_docs=docs,
+        n_staff=staff,
+        n_decoys=decoys,
+        paraphraser=paraphraser,
+        paraphrase_fillers=paraphrase_fillers,
+    )
     dataset.save(out)
     typer.echo(
         f"{len(dataset.documents)} documents, {len(dataset.planted)} planted people, "
+        f"{len(dataset.people) - len(dataset.planted)} decoys, "
         f"{len(dataset.appearances)} ground-truth appearances -> {out}"
     )
+    if paraphraser:
+        typer.echo(f"paraphrase: {gen.paraphrase_stats}")
 
 
 @app.command()
@@ -100,6 +122,9 @@ def _print_find(r: FindResult) -> None:
     typer.echo(f"False positives, high          {r.fp_high}")
     typer.echo(f"False positives, review        {r.fp_review}")
     typer.echo(f"Review load (documents)        {r.review_load}")
+    typer.echo("Recall by how the person is written (high + review):")
+    for form, (found, total) in r.recall_by_form().items():
+        typer.echo(f"  {form:<14} {found}/{total} ({found / total:.0%})")
     for p in r.people:
         if p.missed or p.fp_high or p.fp_review:
             typer.echo(

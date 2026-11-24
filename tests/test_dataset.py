@@ -1,4 +1,4 @@
-from benchmark.dataset import Dataset, Generator, ascii_fold
+from benchmark.dataset import Dataset, Generator, ascii_fold, mask, unmask
 
 
 def test_generation_is_deterministic():
@@ -61,3 +61,64 @@ def test_save_and_load_round_trip(dataset, tmp_path):
 def test_ascii_fold():
     assert ascii_fold("Jürgen Groß") == "Juergen Gross"
     assert ascii_fold("Zoë") == "Zoe"
+
+
+# ---- hard forms and paraphrasing ----
+
+
+def test_hard_forms_are_in_ground_truth_and_text():
+    ds = Generator(seed=7).generate(n_people=30, n_docs=300, n_decoys=3)
+    texts = {d.doc_id: d.text for d in ds.documents}
+    forms = {a.form for a in ds.appearances}
+    assert {"standard", "typo", "surname_only"} <= forms
+    for a in ds.appearances:
+        assert all(s in texts[a.doc_id] for s in a.surfaces)
+    assert sum(a.role == "decoy" for a in ds.appearances) == 3
+
+
+def test_mask_longest_first_and_round_trip():
+    text = "Herr Schmidt (anna@x.de) and Schmidt again"
+    masked, mapping = mask(text, {"Schmidt", "Herr Schmidt", "anna@x.de"})
+    assert "Herr" not in masked and "Schmidt" not in masked
+    assert unmask(masked, mapping) == text
+
+
+def test_unmask_rejects_dropped_or_invented_tokens():
+    _, mapping = mask("A: Anna Schmidt, B: anna@x.de", {"Anna Schmidt", "anna@x.de"})
+    assert unmask("A: ⟦0⟧ only", mapping) is None
+    assert unmask("⟦0⟧ ⟦1⟧ ⟦7⟧", mapping) is None
+    assert unmask("   ", mapping) is None
+    assert unmask("⟦1⟧ wrote to ⟦0⟧ and ⟦0⟧", mapping) is not None  # repeats are fine
+
+
+class UpperParaphraser:
+    """Rewrites the prose (upper-cases it) but keeps tokens; fails on every third document."""
+
+    def __init__(self):
+        self.n = 0
+
+    def paraphrase(self, masked_text, lang):
+        self.n += 1
+        if self.n % 3 == 0:
+            return "token-less nonsense"
+        return "REWRITTEN:\n" + masked_text.upper()
+
+
+def test_paraphrased_dataset_keeps_exact_ground_truth():
+    gen = Generator(seed=7)
+    ds = gen.generate(paraphraser=UpperParaphraser())
+    texts = {d.doc_id: d.text for d in ds.documents}
+    assert gen.paraphrase_stats["paraphrased"] > 0 and gen.paraphrase_stats["kept_template"] > 0
+    assert any(t.startswith("REWRITTEN") for t in texts.values())
+    for a in ds.appearances:
+        assert all(s in texts[a.doc_id] for s in a.surfaces)
+    # identifiers survive byte-for-byte even though the prose was upper-cased
+    for p in ds.planted:
+        assert any(p.email in t for t in texts.values())
+    # forwards still contain their original ticket
+    by_type = {}
+    for d in ds.documents:
+        by_type.setdefault(d.doc_type, []).append(d.text)
+    for fwd in by_type["forward"]:
+        body = fwd.split("\n\n", 1)[1]
+        assert body in by_type["ticket"]
