@@ -325,7 +325,8 @@ token, so they kept the template text.
 
 ## 011 — Fuzzy name matching for typos
 
-**Status:** Proposed (2026-11-25). Built in `src/erasure_proof/find/content.py`, on by default.
+**Status:** Decided (2026-11-25): choices 1, 2 and 3 accepted as written. Built in
+`src/erasure_proof/find/content.py`, on by default.
 
 **What it does:** after the exact pass, Find slides over the words of each chunk and compares
 them with every name variant of two or more words (key-normalised, so case and umlauts don't
@@ -352,7 +353,7 @@ surname-only rule (008) holds.
 | False positives, review | 5 (the decoys) | 5 (the same decoys) |
 | Review load (documents) | 85 | 96 |
 
-**Choices for you:**
+**Choices (decided 2026-11-25: all three accepted):**
 1. **Edit budget: 1 edit, words of 5+ letters.** *Alternative:* 2 edits for words of 10+
    letters ("Klingelhöfer" written "Klingelhoefr"). More recall, more risk of hitting a
    different person with a similar long name.

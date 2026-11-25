@@ -13,7 +13,7 @@ We search for the person's known identifiers rather than extracting every email 
 the text and comparing. That way a regex that over-captures (an IBAN followed by an upper-case
 word) can't make a real mention look like a different string.
 
-Typos get a second, fuzzy pass over names only (DECISIONS.md 011, proposed): a run of words
+Typos get a second, fuzzy pass over names only (DECISIONS.md 011): a run of words
 matches a name variant when every word is exact except one, and that one is within
 FUZZY_MAX_EDITS edits (Damerau/OSA: a swap of two neighbouring letters counts as one) and at
 least FUZZY_MIN_LEN letters long. "Mark Wtason" matches "Mark Watson"; "Mark Wilson" does not.
