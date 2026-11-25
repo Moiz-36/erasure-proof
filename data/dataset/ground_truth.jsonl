@@ -1,0 +1,355 @@
+{"doc_id": "doc-0008", "person_id": "P19", "role": "near_duplicate", "surfaces": ["Wilfried Birnbaum", "wilfried.birnbaum@example.com", "+49 158 6963698"], "form": "standard"}
+{"doc_id": "doc-0010", "person_id": "P41", "role": "owner", "surfaces": ["Sarina Eberth", "sarina.eberth@example.org", "+49 154 9935417"], "form": "standard"}
+{"doc_id": "doc-0016", "person_id": "P16", "role": "owner", "surfaces": ["Reinhardt Rosenow", "reinhardt.rosenow@example.net", "+49 158 8653855"], "form": "standard"}
+{"doc_id": "doc-0019", "person_id": "P06", "role": "owner", "surfaces": ["Andrea Davis", "andrea.davis@example.com", "+49 159 3234302", "DE69064646261203241065"], "form": "standard"}
+{"doc_id": "doc-0022", "person_id": "P31", "role": "near_duplicate", "surfaces": ["Catherine Perkins", "catherine.perkins@example.com", "+49 158 3722995"], "form": "standard"}
+{"doc_id": "doc-0027", "person_id": "P03", "role": "owner", "surfaces": ["Kimberly Diaz", "kimberly.diaz@example.com", "DE47610531783929180732"], "form": "standard"}
+{"doc_id": "doc-0038", "person_id": "P49", "role": "owner", "surfaces": ["David Andrews", "david.andrews@example.net", "DE05400976983002805583"], "form": "standard"}
+{"doc_id": "doc-0039", "person_id": "P19", "role": "owner", "surfaces": ["Wilfried Birnbaum", "wilfried.birnbaum@example.com", "+49 158 6963698", "DE90082285438719122353"], "form": "standard"}
+{"doc_id": "doc-0046", "person_id": "P32", "role": "owner", "surfaces": ["Mark Watson", "mark.watson@example.net", "DE42369352941759239605"], "form": "standard"}
+{"doc_id": "doc-0053", "person_id": "P11", "role": "owner", "surfaces": ["Hellmut Dowerg", "hellmut.dowerg@example.com", "+49 153 5095259"], "form": "standard"}
+{"doc_id": "doc-0055", "person_id": "P27", "role": "mention", "surfaces": ["maike.kuehnert@example.com"], "form": "standard"}
+{"doc_id": "doc-0067", "person_id": "P09", "role": "owner", "surfaces": ["Jessica Serrano", "jessica.serrano@example.net", "+49 151 4455413", "DE59730909225671139377"], "form": "standard"}
+{"doc_id": "doc-0068", "person_id": "P07", "role": "owner", "surfaces": ["Sergio Geißler", "sergio.geissler@example.com", "+49 159 2976225", "DE84963269766191410118"], "form": "standard"}
+{"doc_id": "doc-0074", "person_id": "P34", "role": "near_duplicate", "surfaces": ["Amy Harris", "amy.harris@example.com", "+49 157 3492263"], "form": "standard"}
+{"doc_id": "doc-0077", "person_id": "P31", "role": "owner", "surfaces": ["Catherine Perkins", "catherine.perkins@example.com", "+49 158 3722995", "DE49877959292713859283"], "form": "standard"}
+{"doc_id": "doc-0083", "person_id": "P33", "role": "mention", "surfaces": ["Kimberly Brown"], "form": "standard"}
+{"doc_id": "doc-0086", "person_id": "P39", "role": "owner", "surfaces": ["Emily Richards", "emily.richards@example.net", "+49 156 3459582"], "form": "standard"}
+{"doc_id": "doc-0087", "person_id": "P19", "role": "mention", "surfaces": ["WILFRIED.BIRNBAUM@EXAMPLE.COM"], "form": "standard"}
+{"doc_id": "doc-0090", "person_id": "P38", "role": "owner", "surfaces": ["Magnus Hornich", "magnus.hornich@example.org", "+49 153 9662655"], "form": "standard"}
+{"doc_id": "doc-0098", "person_id": "P16", "role": "owner", "surfaces": ["Reinhardt Rosenow", "reinhardt.rosenow@example.net", "+49 158 8653855", "DE49602093411774912951"], "form": "standard"}
+{"doc_id": "doc-0100", "person_id": "X02", "role": "decoy", "surfaces": ["Matthew Jones", "matthew.jones@example.org", "+49 152 5037248", "DE59967386099552188161"], "form": "standard"}
+{"doc_id": "doc-0104", "person_id": "P04", "role": "mention", "surfaces": ["Ms. Romero"], "form": "standard"}
+{"doc_id": "doc-0105", "person_id": "P46", "role": "owner", "surfaces": ["Enrico Bohlander", "enrico.bohlander@example.com", "DE76558682954204080994"], "form": "standard"}
+{"doc_id": "doc-0116", "person_id": "P30", "role": "mention", "surfaces": ["Eric Cabrera"], "form": "standard"}
+{"doc_id": "doc-0119", "person_id": "P11", "role": "near_duplicate", "surfaces": ["Hellmut Dowerg", "hellmut.dowerg@example.com", "+49 153 5095259"], "form": "standard"}
+{"doc_id": "doc-0126", "person_id": "P43", "role": "owner", "surfaces": ["Meta Hövel", "meta.hoevel@example.com", "+49 159 9267507"], "form": "standard"}
+{"doc_id": "doc-0136", "person_id": "P11", "role": "mention", "surfaces": ["Mr. Dowerg"], "form": "standard"}
+{"doc_id": "doc-0141", "person_id": "P47", "role": "mention", "surfaces": ["Herr Hale"], "form": "standard"}
+{"doc_id": "doc-0142", "person_id": "P07", "role": "owner", "surfaces": ["Sergio Geißler", "sergio.geissler@example.com", "DE84963269766191410118"], "form": "standard"}
+{"doc_id": "doc-0144", "person_id": "P36", "role": "owner", "surfaces": ["Melanie Patterson", "melanie.patterson@example.org", "+49 158 9059692"], "form": "standard"}
+{"doc_id": "doc-0149", "person_id": "P49", "role": "mention", "surfaces": ["Herr Andrews"], "form": "standard"}
+{"doc_id": "doc-0152", "person_id": "P14", "role": "mention", "surfaces": ["GRETA.STEINBERG@EXAMPLE.ORG"], "form": "standard"}
+{"doc_id": "doc-0171", "person_id": "P29", "role": "owner", "surfaces": ["Mattias Tröst", "mattias.troest@example.org", "+49 157 7612236"], "form": "standard"}
+{"doc_id": "doc-0172", "person_id": "P41", "role": "mention", "surfaces": ["SARINA.EBERTH@EXAMPLE.ORG"], "form": "standard"}
+{"doc_id": "doc-0174", "person_id": "P23", "role": "mention", "surfaces": ["Herr Dörr"], "form": "standard"}
+{"doc_id": "doc-0176", "person_id": "P07", "role": "mention", "surfaces": ["sergio.geissler@example.com"], "form": "standard"}
+{"doc_id": "doc-0188", "person_id": "P49", "role": "owner", "surfaces": ["David Andrews", "david.andrews@example.net", "+49 154 9020058"], "form": "standard"}
+{"doc_id": "doc-0190", "person_id": "P47", "role": "near_duplicate", "surfaces": ["Robert Hale", "robert.hale@example.com", "+49 156 4428816"], "form": "standard"}
+{"doc_id": "doc-0207", "person_id": "P35", "role": "owner", "surfaces": ["Gundolf Kaul", "gundolf.kaul@example.net", "+49 156 8954941"], "form": "standard"}
+{"doc_id": "doc-0221", "person_id": "P20", "role": "owner", "surfaces": ["Vanessa Williams", "vanessa.williams@example.org", "+49 151 4660918"], "form": "standard"}
+{"doc_id": "doc-0224", "person_id": "P45", "role": "mention", "surfaces": ["maria-theresia.renner@example.net"], "form": "standard"}
+{"doc_id": "doc-0231", "person_id": "P28", "role": "owner", "surfaces": ["Rudolf Hamann", "rudolf.hamann@example.com", "DE68551630188376168212"], "form": "standard"}
+{"doc_id": "doc-0235", "person_id": "P40", "role": "owner", "surfaces": ["Jesse Evans", "jesse.evans@example.net", "DE67697120526758691676"], "form": "standard"}
+{"doc_id": "doc-0248", "person_id": "X03", "role": "decoy", "surfaces": ["Kimberly Diaz", "kimberly.diaz@example.org", "+49 152 4568342", "DE32302262419508072490"], "form": "standard"}
+{"doc_id": "doc-0259", "person_id": "P30", "role": "owner", "surfaces": ["Eric Cabrera", "eric.cabrera@example.net", "+49 157 2044345", "DE19484906333172531658"], "form": "standard"}
+{"doc_id": "doc-0263", "person_id": "P40", "role": "owner", "surfaces": ["Jesse Evans", "jesse.evans@example.net", "+49 152 5380786", "DE67697120526758691676"], "form": "standard"}
+{"doc_id": "doc-0268", "person_id": "P26", "role": "near_duplicate", "surfaces": ["Brianna Wilson", "brianna.wilson@example.org", "+49 153 5408156"], "form": "standard"}
+{"doc_id": "doc-0271", "person_id": "P18", "role": "mention", "surfaces": ["K. Sanders"], "form": "standard"}
+{"doc_id": "doc-0277", "person_id": "P14", "role": "owner", "surfaces": ["Greta Steinberg", "greta.steinberg@example.org", "+49 153 9203439", "DE55637881421746194448"], "form": "standard"}
+{"doc_id": "doc-0300", "person_id": "P21", "role": "near_duplicate", "surfaces": ["Constance Jessel", "constance.jessel@example.net", "+49 154 7675615"], "form": "standard"}
+{"doc_id": "doc-0301", "person_id": "P22", "role": "owner", "surfaces": ["Hans-Rainer Beckmann", "hans-rainer.beckmann@example.com", "+49 153 8536114"], "form": "standard"}
+{"doc_id": "doc-0305", "person_id": "P13", "role": "mention", "surfaces": ["GERD.SCHOMBER@EXAMPLE.NET"], "form": "standard"}
+{"doc_id": "doc-0307", "person_id": "P24", "role": "mention", "surfaces": ["Hans-Günther Weimer"], "form": "standard"}
+{"doc_id": "doc-0308", "person_id": "P15", "role": "owner", "surfaces": ["Elzbieta Hofmann", "elzbieta.hofmann@example.net", "+49 152 6263809"], "form": "standard"}
+{"doc_id": "doc-0312", "person_id": "P33", "role": "near_duplicate", "surfaces": ["Kimberly Brown", "kimberly.brown@example.net", "+49 152 7100362"], "form": "standard"}
+{"doc_id": "doc-0319", "person_id": "P14", "role": "owner", "surfaces": ["Greta Steinberg", "greta.steinberg@example.org", "DE55637881421746194448"], "form": "standard"}
+{"doc_id": "doc-0324", "person_id": "P01", "role": "near_duplicate", "surfaces": ["Fred Hernandez", "fred.hernandez@example.net", "+49 151 2215279"], "form": "standard"}
+{"doc_id": "doc-0333", "person_id": "P26", "role": "owner", "surfaces": ["Brianna Wilson", "brianna.wilson@example.org", "+49 153 5408156"], "form": "standard"}
+{"doc_id": "doc-0347", "person_id": "P32", "role": "owner", "surfaces": ["Mark Watson", "mark.watson@example.net", "+49 151 2717644"], "form": "standard"}
+{"doc_id": "doc-0353", "person_id": "P20", "role": "owner", "surfaces": ["Vanessa Williams", "vanessa.williams@example.org", "DE58622270799466959758"], "form": "standard"}
+{"doc_id": "doc-0364", "person_id": "P35", "role": "mention", "surfaces": ["gundolf.kaul@example.net"], "form": "standard"}
+{"doc_id": "doc-0370", "person_id": "P12", "role": "mention", "surfaces": ["caleb.walker@example.net"], "form": "standard"}
+{"doc_id": "doc-0371", "person_id": "P18", "role": "owner", "surfaces": ["Kenneth Sanders", "kenneth.sanders@example.net", "DE18562246261183142531"], "form": "standard"}
+{"doc_id": "doc-0378", "person_id": "P11", "role": "mention", "surfaces": ["Mr. Dowerg"], "form": "standard"}
+{"doc_id": "doc-0385", "person_id": "P15", "role": "owner", "surfaces": ["Elzbieta Hofmann", "elzbieta.hofmann@example.net", "DE65635338733983571161"], "form": "standard"}
+{"doc_id": "doc-0388", "person_id": "P07", "role": "owner", "surfaces": ["Sergio Geißler", "sergio.geissler@example.com", "+49 159 2976225"], "form": "standard"}
+{"doc_id": "doc-0392", "person_id": "P29", "role": "near_duplicate", "surfaces": ["Mattias Tröst", "mattias.troest@example.org", "+49 157 7612236"], "form": "standard"}
+{"doc_id": "doc-0393", "person_id": "P30", "role": "owner", "surfaces": ["Eric Cabrera", "eric.cabrera@example.net", "DE19484906333172531658"], "form": "standard"}
+{"doc_id": "doc-0398", "person_id": "P30", "role": "mention", "surfaces": ["ERIC.CABRERA@EXAMPLE.NET"], "form": "standard"}
+{"doc_id": "doc-0417", "person_id": "P29", "role": "mention", "surfaces": ["MATTIAS.TROEST@EXAMPLE.ORG"], "form": "standard"}
+{"doc_id": "doc-0418", "person_id": "P04", "role": "owner", "surfaces": ["Amy Romero", "amy.romero@example.com", "+49 159 8122250", "DE29979748562291855789"], "form": "standard"}
+{"doc_id": "doc-0419", "person_id": "P17", "role": "owner", "surfaces": ["Lori Meza", "lori.meza@example.org", "+49 158 2090518"], "form": "standard"}
+{"doc_id": "doc-0427", "person_id": "P42", "role": "owner", "surfaces": ["Krystyna Lindau", "krystyna.lindau@example.net", "+49 154 5016258"], "form": "standard"}
+{"doc_id": "doc-0428", "person_id": "P44", "role": "mention", "surfaces": ["Mirjana Hseer"], "form": "typo"}
+{"doc_id": "doc-0430", "person_id": "P03", "role": "mention", "surfaces": ["KIMBERLY.DIAZ@EXAMPLE.COM"], "form": "standard"}
+{"doc_id": "doc-0437", "person_id": "P43", "role": "owner", "surfaces": ["Meta Hövel", "meta.hoevel@example.com", "+49 159 9267507", "DE16167765734091089560"], "form": "standard"}
+{"doc_id": "doc-0439", "person_id": "P40", "role": "mention", "surfaces": ["J. Evans"], "form": "standard"}
+{"doc_id": "doc-0441", "person_id": "P14", "role": "mention", "surfaces": ["Frau Steinberg"], "form": "standard"}
+{"doc_id": "doc-0451", "person_id": "P04", "role": "near_duplicate", "surfaces": ["Amy Romero", "amy.romero@example.com", "+49 159 8122250"], "form": "standard"}
+{"doc_id": "doc-0455", "person_id": "P31", "role": "owner", "surfaces": ["Catherine Perkins", "catherine.perkins@example.com", "DE49877959292713859283"], "form": "standard"}
+{"doc_id": "doc-0459", "person_id": "P28", "role": "mention", "surfaces": ["Rudolf Hamann"], "form": "standard"}
+{"doc_id": "doc-0461", "person_id": "P02", "role": "owner", "surfaces": ["Matthew Jones", "matthew.jones@example.net", "+49 151 9513358"], "form": "standard"}
+{"doc_id": "doc-0465", "person_id": "P48", "role": "mention", "surfaces": ["Stoll, Michaela"], "form": "reversed"}
+{"doc_id": "doc-0473", "person_id": "P19", "role": "owner", "surfaces": ["Wilfried Birnbaum", "wilfried.birnbaum@example.com", "DE90082285438719122353"], "form": "standard"}
+{"doc_id": "doc-0474", "person_id": "P25", "role": "mention", "surfaces": ["Shannon Robrets"], "form": "typo"}
+{"doc_id": "doc-0479", "person_id": "P28", "role": "near_duplicate", "surfaces": ["Rudolf Hamann", "rudolf.hamann@example.com", "+49 159 1905850"], "form": "standard"}
+{"doc_id": "doc-0488", "person_id": "P25", "role": "mention", "surfaces": ["SHANNON.ROBERTS@EXAMPLE.COM"], "form": "standard"}
+{"doc_id": "doc-0491", "person_id": "X05", "role": "decoy", "surfaces": ["Amanda Hamilton", "amanda.hamilton93@example.net", "+49 156 3398789", "DE83682017636858202281"], "form": "standard"}
+{"doc_id": "doc-0495", "person_id": "P33", "role": "owner", "surfaces": ["Kimberly Brown", "kimberly.brown@example.net", "DE45654116769075830098"], "form": "standard"}
+{"doc_id": "doc-0503", "person_id": "P04", "role": "owner", "surfaces": ["Amy Romero", "amy.romero@example.com", "+49 159 8122250"], "form": "standard"}
+{"doc_id": "doc-0509", "person_id": "P09", "role": "owner", "surfaces": ["Jessica Serrano", "jessica.serrano@example.net", "DE59730909225671139377"], "form": "standard"}
+{"doc_id": "doc-0512", "person_id": "P47", "role": "mention", "surfaces": ["robert.hale@example.com"], "form": "standard"}
+{"doc_id": "doc-0519", "person_id": "P27", "role": "near_duplicate", "surfaces": ["Maike Kühnert", "maike.kuehnert@example.com", "+49 157 9968948"], "form": "standard"}
+{"doc_id": "doc-0525", "person_id": "P44", "role": "owner", "surfaces": ["Mirjana Heser", "mirjana.heser@example.com", "+49 155 8922873", "DE52502918708001523558"], "form": "standard"}
+{"doc_id": "doc-0534", "person_id": "P05", "role": "mention", "surfaces": ["Frau Hamilton"], "form": "standard"}
+{"doc_id": "doc-0537", "person_id": "P15", "role": "mention", "surfaces": ["Frau Hofmann"], "form": "standard"}
+{"doc_id": "doc-0539", "person_id": "P10", "role": "owner", "surfaces": ["Rigo Förster", "rigo.foerster@example.org", "DE45611972781796573030"], "form": "standard"}
+{"doc_id": "doc-0552", "person_id": "P07", "role": "mention", "surfaces": ["Sergio Geißler"], "form": "standard"}
+{"doc_id": "doc-0553", "person_id": "P43", "role": "mention", "surfaces": ["META.HOEVEL@EXAMPLE.COM"], "form": "standard"}
+{"doc_id": "doc-0569", "person_id": "P15", "role": "owner", "surfaces": ["Elzbieta Hofmann", "elzbieta.hofmann@example.net", "+49 152 6263809", "DE65635338733983571161"], "form": "standard"}
+{"doc_id": "doc-0572", "person_id": "P38", "role": "near_duplicate", "surfaces": ["Magnus Hornich", "magnus.hornich@example.org", "+49 153 9662655"], "form": "standard"}
+{"doc_id": "doc-0574", "person_id": "P19", "role": "mention", "surfaces": ["Wilfried Birnabum"], "form": "typo"}
+{"doc_id": "doc-0587", "person_id": "P06", "role": "mention", "surfaces": ["Davis, Andrea"], "form": "reversed"}
+{"doc_id": "doc-0597", "person_id": "P26", "role": "owner", "surfaces": ["Brianna Wilson", "brianna.wilson@example.org", "+49 153 5408156", "DE27757963889228018432"], "form": "standard"}
+{"doc_id": "doc-0602", "person_id": "P42", "role": "mention", "surfaces": ["krystyna.lindau@example.net"], "form": "standard"}
+{"doc_id": "doc-0612", "person_id": "P35", "role": "near_duplicate", "surfaces": ["Gundolf Kaul", "gundolf.kaul@example.net", "+49 156 8954941"], "form": "standard"}
+{"doc_id": "doc-0617", "person_id": "P19", "role": "mention", "surfaces": ["Herr Birnbaum"], "form": "standard"}
+{"doc_id": "doc-0619", "person_id": "P41", "role": "near_duplicate", "surfaces": ["Sarina Eberth", "sarina.eberth@example.org", "+49 154 9935417"], "form": "standard"}
+{"doc_id": "doc-0623", "person_id": "P47", "role": "owner", "surfaces": ["Robert Hale", "robert.hale@example.com", "+49 156 4428816"], "form": "standard"}
+{"doc_id": "doc-0624", "person_id": "P29", "role": "owner", "surfaces": ["Mattias Tröst", "mattias.troest@example.org", "DE67596046304175230644"], "form": "standard"}
+{"doc_id": "doc-0631", "person_id": "P47", "role": "owner", "surfaces": ["Robert Hale", "robert.hale@example.com", "+49 156 4428816", "DE59824893020892547454"], "form": "standard"}
+{"doc_id": "doc-0636", "person_id": "P36", "role": "mention", "surfaces": ["Patterson, Melanie"], "form": "reversed"}
+{"doc_id": "doc-0639", "person_id": "P12", "role": "mention", "surfaces": ["C. Walker"], "form": "standard"}
+{"doc_id": "doc-0641", "person_id": "P47", "role": "owner", "surfaces": ["Robert Hale", "robert.hale@example.com", "DE59824893020892547454"], "form": "standard"}
+{"doc_id": "doc-0657", "person_id": "P35", "role": "mention", "surfaces": ["Herr Kaul"], "form": "standard"}
+{"doc_id": "doc-0663", "person_id": "P16", "role": "mention", "surfaces": ["Reinhardt Rosenow"], "form": "standard"}
+{"doc_id": "doc-0666", "person_id": "P27", "role": "owner", "surfaces": ["Maike Kühnert", "maike.kuehnert@example.com", "+49 157 9968948"], "form": "standard"}
+{"doc_id": "doc-0671", "person_id": "P38", "role": "mention", "surfaces": ["magnus hornich"], "form": "lowercase"}
+{"doc_id": "doc-0676", "person_id": "P48", "role": "mention", "surfaces": ["Stoll, Michaela"], "form": "reversed"}
+{"doc_id": "doc-0681", "person_id": "P12", "role": "owner", "surfaces": ["Caleb Walker", "caleb.walker@example.net", "+49 158 6762565", "DE45683049415634186558"], "form": "standard"}
+{"doc_id": "doc-0684", "person_id": "P15", "role": "mention", "surfaces": ["elzbieta.hofmann@example.net"], "form": "standard"}
+{"doc_id": "doc-0685", "person_id": "P29", "role": "mention", "surfaces": ["Herr Tröst"], "form": "standard"}
+{"doc_id": "doc-0687", "person_id": "P36", "role": "near_duplicate", "surfaces": ["Melanie Patterson", "melanie.patterson@example.org", "+49 158 9059692"], "form": "standard"}
+{"doc_id": "doc-0693", "person_id": "P29", "role": "owner", "surfaces": ["Mattias Tröst", "mattias.troest@example.org", "+49 157 7612236", "DE67596046304175230644"], "form": "standard"}
+{"doc_id": "doc-0702", "person_id": "P32", "role": "mention", "surfaces": ["Mark Wtason"], "form": "typo"}
+{"doc_id": "doc-0703", "person_id": "P10", "role": "mention", "surfaces": ["rigo.foerster@example.org"], "form": "standard"}
+{"doc_id": "doc-0707", "person_id": "P08", "role": "mention", "surfaces": ["Kata Klineglhöfer"], "form": "typo"}
+{"doc_id": "doc-0714", "person_id": "P40", "role": "mention", "surfaces": ["Mr. Evans"], "form": "standard"}
+{"doc_id": "doc-0732", "person_id": "P11", "role": "owner", "surfaces": ["Hellmut Dowerg", "hellmut.dowerg@example.com", "+49 153 5095259", "DE65130990568198938358"], "form": "standard"}
+{"doc_id": "doc-0733", "person_id": "P37", "role": "mention", "surfaces": ["GEORGE.FREUDENBERGER@EXAMPLE.COM"], "form": "standard"}
+{"doc_id": "doc-0746", "person_id": "P45", "role": "mention", "surfaces": ["Maria-Theresia Renner"], "form": "standard"}
+{"doc_id": "doc-0747", "person_id": "P03", "role": "mention", "surfaces": ["Kimberly Diaz"], "form": "standard"}
+{"doc_id": "doc-0750", "person_id": "P43", "role": "mention", "surfaces": ["Meta Hövel"], "form": "standard"}
+{"doc_id": "doc-0760", "person_id": "X01", "role": "decoy", "surfaces": ["Fred Hernandez", "fred.hernandez@example.com", "+49 157 8417510", "DE40525508513977582299"], "form": "standard"}
+{"doc_id": "doc-0762", "person_id": "P30", "role": "mention", "surfaces": ["Cabrera"], "form": "surname_only"}
+{"doc_id": "doc-0768", "person_id": "P10", "role": "owner", "surfaces": ["Rigo Förster", "rigo.foerster@example.org", "+49 158 8603172", "DE45611972781796573030"], "form": "standard"}
+{"doc_id": "doc-0778", "person_id": "P26", "role": "owner", "surfaces": ["Brianna Wilson", "brianna.wilson@example.org", "DE27757963889228018432"], "form": "standard"}
+{"doc_id": "doc-0788", "person_id": "P40", "role": "near_duplicate", "surfaces": ["Jesse Evans", "jesse.evans@example.net", "+49 152 5380786"], "form": "standard"}
+{"doc_id": "doc-0790", "person_id": "P08", "role": "near_duplicate", "surfaces": ["Kata Klingelhöfer", "kata.klingelhoefer@example.com", "+49 154 7247794"], "form": "standard"}
+{"doc_id": "doc-0791", "person_id": "P37", "role": "mention", "surfaces": ["george freudenberger"], "form": "lowercase"}
+{"doc_id": "doc-0808", "person_id": "P09", "role": "mention", "surfaces": ["Jessica Serrano"], "form": "standard"}
+{"doc_id": "doc-0823", "person_id": "P06", "role": "owner", "surfaces": ["Andrea Davis", "andrea.davis@example.com", "+49 159 3234302"], "form": "standard"}
+{"doc_id": "doc-0831", "person_id": "P31", "role": "mention", "surfaces": ["catherine.perkins@example.com"], "form": "standard"}
+{"doc_id": "doc-0841", "person_id": "P20", "role": "mention", "surfaces": ["Williams, Vanessa"], "form": "reversed"}
+{"doc_id": "doc-0859", "person_id": "P08", "role": "owner", "surfaces": ["Kata Klingelhöfer", "kata.klingelhoefer@example.com", "+49 154 7247794", "DE15287291302569145550"], "form": "standard"}
+{"doc_id": "doc-0863", "person_id": "P49", "role": "near_duplicate", "surfaces": ["David Andrews", "david.andrews@example.net", "+49 154 9020058"], "form": "standard"}
+{"doc_id": "doc-0869", "person_id": "P42", "role": "mention", "surfaces": ["Ms. Lindau"], "form": "standard"}
+{"doc_id": "doc-0878", "person_id": "P27", "role": "mention", "surfaces": ["Kühnert, Maike"], "form": "reversed"}
+{"doc_id": "doc-0883", "person_id": "P41", "role": "mention", "surfaces": ["S. Eberth"], "form": "standard"}
+{"doc_id": "doc-0884", "person_id": "P22", "role": "owner", "surfaces": ["Hans-Rainer Beckmann", "hans-rainer.beckmann@example.com", "DE43058456092012792699"], "form": "standard"}
+{"doc_id": "doc-0888", "person_id": "P27", "role": "owner", "surfaces": ["Maike Kühnert", "maike.kuehnert@example.com", "DE25431007355000294400"], "form": "standard"}
+{"doc_id": "doc-0893", "person_id": "P27", "role": "mention", "surfaces": ["Maike Kühnert"], "form": "standard"}
+{"doc_id": "doc-0895", "person_id": "P09", "role": "near_duplicate", "surfaces": ["Jessica Serrano", "jessica.serrano@example.net", "+49 151 4455413"], "form": "standard"}
+{"doc_id": "doc-0898", "person_id": "P24", "role": "near_duplicate", "surfaces": ["Hans-Günther Weimer", "hans-guenther.weimer@example.net", "+49 157 4871367"], "form": "standard"}
+{"doc_id": "doc-0909", "person_id": "P10", "role": "mention", "surfaces": ["Herr Förster"], "form": "standard"}
+{"doc_id": "doc-0910", "person_id": "P21", "role": "mention", "surfaces": ["Constance Jessel"], "form": "standard"}
+{"doc_id": "doc-0911", "person_id": "P05", "role": "owner", "surfaces": ["Amanda Hamilton", "amanda.hamilton@example.com", "DE61342584818835304534"], "form": "standard"}
+{"doc_id": "doc-0913", "person_id": "P01", "role": "mention", "surfaces": ["Fred Hernandez"], "form": "standard"}
+{"doc_id": "doc-0914", "person_id": "P44", "role": "mention", "surfaces": ["MIRJANA.HESER@EXAMPLE.COM"], "form": "standard"}
+{"doc_id": "doc-0921", "person_id": "P04", "role": "owner", "surfaces": ["Amy Romero", "amy.romero@example.com", "DE29979748562291855789"], "form": "standard"}
+{"doc_id": "doc-0924", "person_id": "P39", "role": "mention", "surfaces": ["EMILY.RICHARDS@EXAMPLE.NET"], "form": "standard"}
+{"doc_id": "doc-0925", "person_id": "P22", "role": "mention", "surfaces": ["Herr Beckmann"], "form": "standard"}
+{"doc_id": "doc-0932", "person_id": "P36", "role": "mention", "surfaces": ["Melanie Ptaterson"], "form": "typo"}
+{"doc_id": "doc-0940", "person_id": "P43", "role": "owner", "surfaces": ["Meta Hövel", "meta.hoevel@example.com", "DE16167765734091089560"], "form": "standard"}
+{"doc_id": "doc-0949", "person_id": "P39", "role": "owner", "surfaces": ["Emily Richards", "emily.richards@example.net", "+49 156 3459582", "DE93541887909175451137"], "form": "standard"}
+{"doc_id": "doc-0951", "person_id": "P45", "role": "owner", "surfaces": ["Maria-Theresia Renner", "maria-theresia.renner@example.net", "+49 156 8503235"], "form": "standard"}
+{"doc_id": "doc-0952", "person_id": "P10", "role": "owner", "surfaces": ["Rigo Förster", "rigo.foerster@example.org", "+49 158 8603172"], "form": "standard"}
+{"doc_id": "doc-0953", "person_id": "P29", "role": "mention", "surfaces": ["Mattias Tröst"], "form": "standard"}
+{"doc_id": "doc-0958", "person_id": "P13", "role": "owner", "surfaces": ["Gerd Schomber", "gerd.schomber@example.net", "DE50541375694346968599"], "form": "standard"}
+{"doc_id": "doc-0960", "person_id": "P13", "role": "mention", "surfaces": ["G. Schomber"], "form": "standard"}
+{"doc_id": "doc-0973", "person_id": "P46", "role": "owner", "surfaces": ["Enrico Bohlander", "enrico.bohlander@example.com", "+49 154 2713912"], "form": "standard"}
+{"doc_id": "doc-0987", "person_id": "P46", "role": "mention", "surfaces": ["Enrico Bohlander"], "form": "standard"}
+{"doc_id": "doc-0990", "person_id": "P30", "role": "near_duplicate", "surfaces": ["Eric Cabrera", "eric.cabrera@example.net", "+49 157 2044345"], "form": "standard"}
+{"doc_id": "doc-0992", "person_id": "P12", "role": "owner", "surfaces": ["Caleb Walker", "caleb.walker@example.net", "DE45683049415634186558"], "form": "standard"}
+{"doc_id": "doc-0999", "person_id": "P23", "role": "mention", "surfaces": ["Dörr"], "form": "surname_only"}
+{"doc_id": "doc-1000", "person_id": "P02", "role": "near_duplicate", "surfaces": ["Matthew Jones", "matthew.jones@example.net", "+49 151 9513358"], "form": "standard"}
+{"doc_id": "doc-1003", "person_id": "P48", "role": "owner", "surfaces": ["Michaela Stoll", "michaela.stoll@example.org", "+49 156 2422346", "DE63257793885184904581"], "form": "standard"}
+{"doc_id": "doc-1010", "person_id": "P05", "role": "owner", "surfaces": ["Amanda Hamilton", "amanda.hamilton@example.com", "+49 151 7655194"], "form": "standard"}
+{"doc_id": "doc-1012", "person_id": "P45", "role": "owner", "surfaces": ["Maria-Theresia Renner", "maria-theresia.renner@example.net", "+49 156 8503235", "DE87513383416030165284"], "form": "standard"}
+{"doc_id": "doc-1014", "person_id": "P50", "role": "mention", "surfaces": ["J. Golden"], "form": "standard"}
+{"doc_id": "doc-1017", "person_id": "P20", "role": "mention", "surfaces": ["VANESSA.WILLIAMS@EXAMPLE.ORG"], "form": "standard"}
+{"doc_id": "doc-1026", "person_id": "P17", "role": "owner", "surfaces": ["Lori Meza", "lori.meza@example.org", "+49 158 2090518", "DE92501251309534551819"], "form": "standard"}
+{"doc_id": "doc-1029", "person_id": "P49", "role": "owner", "surfaces": ["David Andrews", "david.andrews@example.net", "+49 154 9020058", "DE05400976983002805583"], "form": "standard"}
+{"doc_id": "doc-1038", "person_id": "P02", "role": "mention", "surfaces": ["Herr Jones"], "form": "standard"}
+{"doc_id": "doc-1043", "person_id": "P08", "role": "mention", "surfaces": ["kata.klingelhoefer@example.com"], "form": "standard"}
+{"doc_id": "doc-1046", "person_id": "P20", "role": "owner", "surfaces": ["Vanessa Williams", "vanessa.williams@example.org", "+49 151 4660918", "DE58622270799466959758"], "form": "standard"}
+{"doc_id": "doc-1051", "person_id": "P03", "role": "near_duplicate", "surfaces": ["Kimberly Diaz", "kimberly.diaz@example.com", "+49 157 8015764"], "form": "standard"}
+{"doc_id": "doc-1053", "person_id": "P19", "role": "owner", "surfaces": ["Wilfried Birnbaum", "wilfried.birnbaum@example.com", "+49 158 6963698"], "form": "standard"}
+{"doc_id": "doc-1054", "person_id": "P37", "role": "owner", "surfaces": ["George Freudenberger", "george.freudenberger@example.com", "+49 153 2714423"], "form": "standard"}
+{"doc_id": "doc-1076", "person_id": "P05", "role": "mention", "surfaces": ["Mandy Hamilton"], "form": "nickname"}
+{"doc_id": "doc-1078", "person_id": "P17", "role": "mention", "surfaces": ["lori meza"], "form": "lowercase"}
+{"doc_id": "doc-1080", "person_id": "P17", "role": "mention", "surfaces": ["lori.meza@example.org"], "form": "standard"}
+{"doc_id": "doc-1095", "person_id": "P44", "role": "owner", "surfaces": ["Mirjana Heser", "mirjana.heser@example.com", "DE52502918708001523558"], "form": "standard"}
+{"doc_id": "doc-1098", "person_id": "P13", "role": "owner", "surfaces": ["Gerd Schomber", "gerd.schomber@example.net", "+49 152 2980815"], "form": "standard"}
+{"doc_id": "doc-1099", "person_id": "P46", "role": "mention", "surfaces": ["Herr Bohlander"], "form": "standard"}
+{"doc_id": "doc-1103", "person_id": "P46", "role": "owner", "surfaces": ["Enrico Bohlander", "enrico.bohlander@example.com", "+49 154 2713912", "DE76558682954204080994"], "form": "standard"}
+{"doc_id": "doc-1110", "person_id": "P17", "role": "near_duplicate", "surfaces": ["Lori Meza", "lori.meza@example.org", "+49 158 2090518"], "form": "standard"}
+{"doc_id": "doc-1114", "person_id": "P50", "role": "mention", "surfaces": ["JOSEPH.GOLDEN@EXAMPLE.NET"], "form": "standard"}
+{"doc_id": "doc-1118", "person_id": "P14", "role": "mention", "surfaces": ["Greta Steniberg"], "form": "typo"}
+{"doc_id": "doc-1119", "person_id": "P42", "role": "owner", "surfaces": ["Krystyna Lindau", "krystyna.lindau@example.net", "DE31423609123122748617"], "form": "standard"}
+{"doc_id": "doc-1125", "person_id": "P04", "role": "mention", "surfaces": ["amy romero"], "form": "lowercase"}
+{"doc_id": "doc-1129", "person_id": "P41", "role": "owner", "surfaces": ["Sarina Eberth", "sarina.eberth@example.org", "DE32123734982380551285"], "form": "standard"}
+{"doc_id": "doc-1130", "person_id": "P33", "role": "mention", "surfaces": ["KIMBERLY.BROWN@EXAMPLE.NET"], "form": "standard"}
+{"doc_id": "doc-1135", "person_id": "P26", "role": "mention", "surfaces": ["Brianna Wilson"], "form": "standard"}
+{"doc_id": "doc-1138", "person_id": "P44", "role": "owner", "surfaces": ["Mirjana Heser", "mirjana.heser@example.com", "+49 155 8922873"], "form": "standard"}
+{"doc_id": "doc-1145", "person_id": "P25", "role": "near_duplicate", "surfaces": ["Shannon Roberts", "shannon.roberts@example.com", "+49 153 4891590"], "form": "standard"}
+{"doc_id": "doc-1152", "person_id": "P13", "role": "near_duplicate", "surfaces": ["Gerd Schomber", "gerd.schomber@example.net", "+49 152 2980815"], "form": "standard"}
+{"doc_id": "doc-1159", "person_id": "P02", "role": "mention", "surfaces": ["matthew.jones@example.net"], "form": "standard"}
+{"doc_id": "doc-1173", "person_id": "P40", "role": "mention", "surfaces": ["JESSE.EVANS@EXAMPLE.NET"], "form": "standard"}
+{"doc_id": "doc-1174", "person_id": "P15", "role": "mention", "surfaces": ["Frau Hofmann"], "form": "standard"}
+{"doc_id": "doc-1181", "person_id": "P44", "role": "near_duplicate", "surfaces": ["Mirjana Heser", "mirjana.heser@example.com", "+49 155 8922873"], "form": "standard"}
+{"doc_id": "doc-1182", "person_id": "P18", "role": "mention", "surfaces": ["kenneth sanders"], "form": "lowercase"}
+{"doc_id": "doc-1186", "person_id": "P44", "role": "mention", "surfaces": ["Mirjana Hseer"], "form": "typo"}
+{"doc_id": "doc-1201", "person_id": "P37", "role": "owner", "surfaces": ["George Freudenberger", "george.freudenberger@example.com", "DE10558069413877437811"], "form": "standard"}
+{"doc_id": "doc-1216", "person_id": "P38", "role": "owner", "surfaces": ["Magnus Hornich", "magnus.hornich@example.org", "+49 153 9662655", "DE09126181227593373608"], "form": "standard"}
+{"doc_id": "doc-1217", "person_id": "P28", "role": "owner", "surfaces": ["Rudolf Hamann", "rudolf.hamann@example.com", "+49 159 1905850"], "form": "standard"}
+{"doc_id": "doc-1230", "person_id": "P33", "role": "owner", "surfaces": ["Kimberly Brown", "kimberly.brown@example.net", "+49 152 7100362"], "form": "standard"}
+{"doc_id": "doc-1239", "person_id": "P10", "role": "near_duplicate", "surfaces": ["Rigo Förster", "rigo.foerster@example.org", "+49 158 8603172"], "form": "standard"}
+{"doc_id": "doc-1245", "person_id": "P40", "role": "owner", "surfaces": ["Jesse Evans", "jesse.evans@example.net", "+49 152 5380786"], "form": "standard"}
+{"doc_id": "doc-1246", "person_id": "P35", "role": "owner", "surfaces": ["Gundolf Kaul", "gundolf.kaul@example.net", "+49 156 8954941", "DE26657927407793808867"], "form": "standard"}
+{"doc_id": "doc-1248", "person_id": "P21", "role": "owner", "surfaces": ["Constance Jessel", "constance.jessel@example.net", "+49 154 7675615", "DE83472478884398627714"], "form": "standard"}
+{"doc_id": "doc-1255", "person_id": "P26", "role": "mention", "surfaces": ["brianna.wilson@example.org"], "form": "standard"}
+{"doc_id": "doc-1275", "person_id": "P08", "role": "owner", "surfaces": ["Kata Klingelhöfer", "kata.klingelhoefer@example.com", "DE15287291302569145550"], "form": "standard"}
+{"doc_id": "doc-1276", "person_id": "P11", "role": "owner", "surfaces": ["Hellmut Dowerg", "hellmut.dowerg@example.com", "DE65130990568198938358"], "form": "standard"}
+{"doc_id": "doc-1277", "person_id": "P48", "role": "near_duplicate", "surfaces": ["Michaela Stoll", "michaela.stoll@example.org", "+49 156 2422346"], "form": "standard"}
+{"doc_id": "doc-1289", "person_id": "P22", "role": "near_duplicate", "surfaces": ["Hans-Rainer Beckmann", "hans-rainer.beckmann@example.com", "+49 153 8536114"], "form": "standard"}
+{"doc_id": "doc-1294", "person_id": "P24", "role": "owner", "surfaces": ["Hans-Günther Weimer", "hans-guenther.weimer@example.net", "+49 157 4871367", "DE82025003857578242407"], "form": "standard"}
+{"doc_id": "doc-1295", "person_id": "P14", "role": "owner", "surfaces": ["Greta Steinberg", "greta.steinberg@example.org", "+49 153 9203439"], "form": "standard"}
+{"doc_id": "doc-1301", "person_id": "P13", "role": "mention", "surfaces": ["Schomber, Gerd"], "form": "reversed"}
+{"doc_id": "doc-1310", "person_id": "P42", "role": "near_duplicate", "surfaces": ["Krystyna Lindau", "krystyna.lindau@example.net", "+49 154 5016258"], "form": "standard"}
+{"doc_id": "doc-1314", "person_id": "P24", "role": "owner", "surfaces": ["Hans-Günther Weimer", "hans-guenther.weimer@example.net", "+49 157 4871367"], "form": "standard"}
+{"doc_id": "doc-1316", "person_id": "P12", "role": "mention", "surfaces": ["Walker"], "form": "surname_only"}
+{"doc_id": "doc-1317", "person_id": "P20", "role": "mention", "surfaces": ["V. Williams"], "form": "standard"}
+{"doc_id": "doc-1324", "person_id": "P42", "role": "owner", "surfaces": ["Krystyna Lindau", "krystyna.lindau@example.net", "+49 154 5016258", "DE31423609123122748617"], "form": "standard"}
+{"doc_id": "doc-1341", "person_id": "P01", "role": "owner", "surfaces": ["Fred Hernandez", "fred.hernandez@example.net", "+49 151 2215279", "DE67356230123836077767"], "form": "standard"}
+{"doc_id": "doc-1342", "person_id": "P30", "role": "owner", "surfaces": ["Eric Cabrera", "eric.cabrera@example.net", "+49 157 2044345"], "form": "standard"}
+{"doc_id": "doc-1354", "person_id": "P45", "role": "near_duplicate", "surfaces": ["Maria-Theresia Renner", "maria-theresia.renner@example.net", "+49 156 8503235"], "form": "standard"}
+{"doc_id": "doc-1357", "person_id": "P45", "role": "mention", "surfaces": ["M. Renner"], "form": "standard"}
+{"doc_id": "doc-1364", "person_id": "P39", "role": "mention", "surfaces": ["Emily Rihcards"], "form": "typo"}
+{"doc_id": "doc-1365", "person_id": "P33", "role": "mention", "surfaces": ["K. Brown"], "form": "standard"}
+{"doc_id": "doc-1383", "person_id": "P12", "role": "near_duplicate", "surfaces": ["Caleb Walker", "caleb.walker@example.net", "+49 158 6762565"], "form": "standard"}
+{"doc_id": "doc-1392", "person_id": "P16", "role": "mention", "surfaces": ["reinhardt.rosenow@example.net"], "form": "standard"}
+{"doc_id": "doc-1393", "person_id": "P18", "role": "mention", "surfaces": ["KENNETH.SANDERS@EXAMPLE.NET"], "form": "standard"}
+{"doc_id": "doc-1399", "person_id": "P03", "role": "owner", "surfaces": ["Kimberly Diaz", "kimberly.diaz@example.com", "+49 157 8015764", "DE47610531783929180732"], "form": "standard"}
+{"doc_id": "doc-1402", "person_id": "P49", "role": "mention", "surfaces": ["DAVID.ANDREWS@EXAMPLE.NET"], "form": "standard"}
+{"doc_id": "doc-1404", "person_id": "P08", "role": "mention", "surfaces": ["Klingelhöfer"], "form": "surname_only"}
+{"doc_id": "doc-1410", "person_id": "P21", "role": "mention", "surfaces": ["constance.jessel@example.net"], "form": "standard"}
+{"doc_id": "doc-1431", "person_id": "P06", "role": "owner", "surfaces": ["Andrea Davis", "andrea.davis@example.com", "DE69064646261203241065"], "form": "standard"}
+{"doc_id": "doc-1435", "person_id": "P50", "role": "owner", "surfaces": ["Joseph Golden", "joseph.golden@example.net", "DE90689377468967168567"], "form": "standard"}
+{"doc_id": "doc-1437", "person_id": "P34", "role": "mention", "surfaces": ["AMY.HARRIS@EXAMPLE.COM"], "form": "standard"}
+{"doc_id": "doc-1440", "person_id": "P11", "role": "mention", "surfaces": ["hellmut.dowerg@example.com"], "form": "standard"}
+{"doc_id": "doc-1444", "person_id": "P22", "role": "owner", "surfaces": ["Hans-Rainer Beckmann", "hans-rainer.beckmann@example.com", "+49 153 8536114", "DE43058456092012792699"], "form": "standard"}
+{"doc_id": "doc-1452", "person_id": "P50", "role": "mention", "surfaces": ["Golden, Joseph"], "form": "reversed"}
+{"doc_id": "doc-1459", "person_id": "P37", "role": "owner", "surfaces": ["George Freudenberger", "george.freudenberger@example.com", "+49 153 2714423", "DE10558069413877437811"], "form": "standard"}
+{"doc_id": "doc-1462", "person_id": "P25", "role": "owner", "surfaces": ["Shannon Roberts", "shannon.roberts@example.com", "+49 153 4891590"], "form": "standard"}
+{"doc_id": "doc-1471", "person_id": "P31", "role": "mention", "surfaces": ["C. Perkins"], "form": "standard"}
+{"doc_id": "doc-1479", "person_id": "P41", "role": "mention", "surfaces": ["S. Eberth"], "form": "standard"}
+{"doc_id": "doc-1480", "person_id": "P06", "role": "near_duplicate", "surfaces": ["Andrea Davis", "andrea.davis@example.com", "+49 159 3234302"], "form": "standard"}
+{"doc_id": "doc-1481", "person_id": "P14", "role": "near_duplicate", "surfaces": ["Greta Steinberg", "greta.steinberg@example.org", "+49 153 9203439"], "form": "standard"}
+{"doc_id": "doc-1482", "person_id": "P32", "role": "near_duplicate", "surfaces": ["Mark Watson", "mark.watson@example.net", "+49 151 2717644"], "form": "standard"}
+{"doc_id": "doc-1491", "person_id": "P16", "role": "near_duplicate", "surfaces": ["Reinhardt Rosenow", "reinhardt.rosenow@example.net", "+49 158 8653855"], "form": "standard"}
+{"doc_id": "doc-1504", "person_id": "P05", "role": "owner", "surfaces": ["Amanda Hamilton", "amanda.hamilton@example.com", "+49 151 7655194", "DE61342584818835304534"], "form": "standard"}
+{"doc_id": "doc-1507", "person_id": "P50", "role": "owner", "surfaces": ["Joseph Golden", "joseph.golden@example.net", "+49 156 2455421", "DE90689377468967168567"], "form": "standard"}
+{"doc_id": "doc-1508", "person_id": "P32", "role": "mention", "surfaces": ["MARK.WATSON@EXAMPLE.NET"], "form": "standard"}
+{"doc_id": "doc-1509", "person_id": "P34", "role": "owner", "surfaces": ["Amy Harris", "amy.harris@example.com", "DE17557919210741803310"], "form": "standard"}
+{"doc_id": "doc-1511", "person_id": "P38", "role": "owner", "surfaces": ["Magnus Hornich", "magnus.hornich@example.org", "DE09126181227593373608"], "form": "standard"}
+{"doc_id": "doc-1513", "person_id": "P05", "role": "mention", "surfaces": ["amanda.hamilton@example.com"], "form": "standard"}
+{"doc_id": "doc-1525", "person_id": "X04", "role": "decoy", "surfaces": ["Amy Romero", "amy.romero@example.net", "+49 155 3052690", "DE13179264476955187256"], "form": "standard"}
+{"doc_id": "doc-1535", "person_id": "P16", "role": "owner", "surfaces": ["Reinhardt Rosenow", "reinhardt.rosenow@example.net", "DE49602093411774912951"], "form": "standard"}
+{"doc_id": "doc-1537", "person_id": "P28", "role": "owner", "surfaces": ["Rudolf Hamann", "rudolf.hamann@example.com", "+49 159 1905850", "DE68551630188376168212"], "form": "standard"}
+{"doc_id": "doc-1540", "person_id": "P34", "role": "mention", "surfaces": ["Frau Harris"], "form": "standard"}
+{"doc_id": "doc-1547", "person_id": "P42", "role": "mention", "surfaces": ["K. Lindau"], "form": "standard"}
+{"doc_id": "doc-1575", "person_id": "P18", "role": "near_duplicate", "surfaces": ["Kenneth Sanders", "kenneth.sanders@example.net", "+49 158 5774720"], "form": "standard"}
+{"doc_id": "doc-1582", "person_id": "P18", "role": "owner", "surfaces": ["Kenneth Sanders", "kenneth.sanders@example.net", "+49 158 5774720"], "form": "standard"}
+{"doc_id": "doc-1583", "person_id": "P22", "role": "mention", "surfaces": ["hans-rainer.beckmann@example.com"], "form": "standard"}
+{"doc_id": "doc-1589", "person_id": "P48", "role": "owner", "surfaces": ["Michaela Stoll", "michaela.stoll@example.org", "DE63257793885184904581"], "form": "standard"}
+{"doc_id": "doc-1597", "person_id": "P02", "role": "owner", "surfaces": ["Matthew Jones", "matthew.jones@example.net", "+49 151 9513358", "DE32936173048676141169"], "form": "standard"}
+{"doc_id": "doc-1603", "person_id": "P22", "role": "mention", "surfaces": ["Hans-Rainer Becmkann"], "form": "typo"}
+{"doc_id": "doc-1610", "person_id": "P46", "role": "near_duplicate", "surfaces": ["Enrico Bohlander", "enrico.bohlander@example.com", "+49 154 2713912"], "form": "standard"}
+{"doc_id": "doc-1619", "person_id": "P09", "role": "mention", "surfaces": ["Serrano"], "form": "surname_only"}
+{"doc_id": "doc-1620", "person_id": "P39", "role": "near_duplicate", "surfaces": ["Emily Richards", "emily.richards@example.net", "+49 156 3459582"], "form": "standard"}
+{"doc_id": "doc-1621", "person_id": "P13", "role": "owner", "surfaces": ["Gerd Schomber", "gerd.schomber@example.net", "+49 152 2980815", "DE50541375694346968599"], "form": "standard"}
+{"doc_id": "doc-1623", "person_id": "P02", "role": "owner", "surfaces": ["Matthew Jones", "matthew.jones@example.net", "DE32936173048676141169"], "form": "standard"}
+{"doc_id": "doc-1624", "person_id": "P06", "role": "mention", "surfaces": ["Andrea Dvais"], "form": "typo"}
+{"doc_id": "doc-1628", "person_id": "P37", "role": "near_duplicate", "surfaces": ["George Freudenberger", "george.freudenberger@example.com", "+49 153 2714423"], "form": "standard"}
+{"doc_id": "doc-1642", "person_id": "P28", "role": "mention", "surfaces": ["RUDOLF.HAMANN@EXAMPLE.COM"], "form": "standard"}
+{"doc_id": "doc-1647", "person_id": "P06", "role": "mention", "surfaces": ["andrea.davis@example.com"], "form": "standard"}
+{"doc_id": "doc-1649", "person_id": "P26", "role": "mention", "surfaces": ["B. Wilson"], "form": "standard"}
+{"doc_id": "doc-1651", "person_id": "P18", "role": "owner", "surfaces": ["Kenneth Sanders", "kenneth.sanders@example.net", "+49 158 5774720", "DE18562246261183142531"], "form": "standard"}
+{"doc_id": "doc-1652", "person_id": "P37", "role": "mention", "surfaces": ["Freudenberger"], "form": "surname_only"}
+{"doc_id": "doc-1653", "person_id": "P25", "role": "mention", "surfaces": ["Ms. Roberts"], "form": "standard"}
+{"doc_id": "doc-1655", "person_id": "P48", "role": "mention", "surfaces": ["michaela.stoll@example.org"], "form": "standard"}
+{"doc_id": "doc-1656", "person_id": "P32", "role": "mention", "surfaces": ["Mark Watson"], "form": "standard"}
+{"doc_id": "doc-1659", "person_id": "P46", "role": "mention", "surfaces": ["enrico.bohlander@example.com"], "form": "standard"}
+{"doc_id": "doc-1666", "person_id": "P01", "role": "mention", "surfaces": ["FRED.HERNANDEZ@EXAMPLE.NET"], "form": "standard"}
+{"doc_id": "doc-1670", "person_id": "P04", "role": "mention", "surfaces": ["amy.romero@example.com"], "form": "standard"}
+{"doc_id": "doc-1671", "person_id": "P36", "role": "owner", "surfaces": ["Melanie Patterson", "melanie.patterson@example.org", "DE97872199825498691782"], "form": "standard"}
+{"doc_id": "doc-1673", "person_id": "P32", "role": "owner", "surfaces": ["Mark Watson", "mark.watson@example.net", "+49 151 2717644", "DE42369352941759239605"], "form": "standard"}
+{"doc_id": "doc-1677", "person_id": "P23", "role": "owner", "surfaces": ["Wulf Dörr", "wulf.doerr@example.com", "+49 157 5671130"], "form": "standard"}
+{"doc_id": "doc-1683", "person_id": "P01", "role": "owner", "surfaces": ["Fred Hernandez", "fred.hernandez@example.net", "DE67356230123836077767"], "form": "standard"}
+{"doc_id": "doc-1687", "person_id": "P24", "role": "mention", "surfaces": ["hans-guenther.weimer@example.net"], "form": "standard"}
+{"doc_id": "doc-1688", "person_id": "P08", "role": "owner", "surfaces": ["Kata Klingelhöfer", "kata.klingelhoefer@example.com", "+49 154 7247794"], "form": "standard"}
+{"doc_id": "doc-1690", "person_id": "P45", "role": "owner", "surfaces": ["Maria-Theresia Renner", "maria-theresia.renner@example.net", "DE87513383416030165284"], "form": "standard"}
+{"doc_id": "doc-1694", "person_id": "P38", "role": "mention", "surfaces": ["M. Hornich"], "form": "standard"}
+{"doc_id": "doc-1705", "person_id": "P50", "role": "near_duplicate", "surfaces": ["Joseph Golden", "joseph.golden@example.net", "+49 156 2455421"], "form": "standard"}
+{"doc_id": "doc-1710", "person_id": "P16", "role": "mention", "surfaces": ["Reinhardt Rosenow"], "form": "standard"}
+{"doc_id": "doc-1726", "person_id": "P23", "role": "mention", "surfaces": ["wulf.doerr@example.com"], "form": "standard"}
+{"doc_id": "doc-1728", "person_id": "P09", "role": "owner", "surfaces": ["Jessica Serrano", "jessica.serrano@example.net", "+49 151 4455413"], "form": "standard"}
+{"doc_id": "doc-1732", "person_id": "P49", "role": "mention", "surfaces": ["D. Andrews"], "form": "standard"}
+{"doc_id": "doc-1740", "person_id": "P07", "role": "near_duplicate", "surfaces": ["Sergio Geißler", "sergio.geissler@example.com", "+49 159 2976225"], "form": "standard"}
+{"doc_id": "doc-1742", "person_id": "P21", "role": "owner", "surfaces": ["Constance Jessel", "constance.jessel@example.net", "DE83472478884398627714"], "form": "standard"}
+{"doc_id": "doc-1747", "person_id": "P21", "role": "mention", "surfaces": ["Jessel, Constance"], "form": "reversed"}
+{"doc_id": "doc-1756", "person_id": "P02", "role": "mention", "surfaces": ["Jones"], "form": "surname_only"}
+{"doc_id": "doc-1767", "person_id": "P01", "role": "owner", "surfaces": ["Fred Hernandez", "fred.hernandez@example.net", "+49 151 2215279"], "form": "standard"}
+{"doc_id": "doc-1771", "person_id": "P03", "role": "owner", "surfaces": ["Kimberly Diaz", "kimberly.diaz@example.com", "+49 157 8015764"], "form": "standard"}
+{"doc_id": "doc-1778", "person_id": "P36", "role": "mention", "surfaces": ["MELANIE.PATTERSON@EXAMPLE.ORG"], "form": "standard"}
+{"doc_id": "doc-1790", "person_id": "P34", "role": "owner", "surfaces": ["Amy Harris", "amy.harris@example.com", "+49 157 3492263"], "form": "standard"}
+{"doc_id": "doc-1797", "person_id": "P23", "role": "near_duplicate", "surfaces": ["Wulf Dörr", "wulf.doerr@example.com", "+49 157 5671130"], "form": "standard"}
+{"doc_id": "doc-1805", "person_id": "P39", "role": "mention", "surfaces": ["Ms. Richards"], "form": "standard"}
+{"doc_id": "doc-1815", "person_id": "P23", "role": "owner", "surfaces": ["Wulf Dörr", "wulf.doerr@example.com", "DE63580955151723759556"], "form": "standard"}
+{"doc_id": "doc-1816", "person_id": "P12", "role": "owner", "surfaces": ["Caleb Walker", "caleb.walker@example.net", "+49 158 6762565"], "form": "standard"}
+{"doc_id": "doc-1819", "person_id": "P25", "role": "owner", "surfaces": ["Shannon Roberts", "shannon.roberts@example.com", "DE98494744677177529159"], "form": "standard"}
+{"doc_id": "doc-1821", "person_id": "P31", "role": "owner", "surfaces": ["Catherine Perkins", "catherine.perkins@example.com", "+49 158 3722995"], "form": "standard"}
+{"doc_id": "doc-1825", "person_id": "P48", "role": "owner", "surfaces": ["Michaela Stoll", "michaela.stoll@example.org", "+49 156 2422346"], "form": "standard"}
+{"doc_id": "doc-1826", "person_id": "P43", "role": "near_duplicate", "surfaces": ["Meta Hövel", "meta.hoevel@example.com", "+49 159 9267507"], "form": "standard"}
+{"doc_id": "doc-1827", "person_id": "P35", "role": "mention", "surfaces": ["Herr Kaul"], "form": "standard"}
+{"doc_id": "doc-1829", "person_id": "P33", "role": "owner", "surfaces": ["Kimberly Brown", "kimberly.brown@example.net", "+49 152 7100362", "DE45654116769075830098"], "form": "standard"}
+{"doc_id": "doc-1833", "person_id": "P07", "role": "mention", "surfaces": ["sergio geißler"], "form": "lowercase"}
+{"doc_id": "doc-1835", "person_id": "P10", "role": "mention", "surfaces": ["rigo förster"], "form": "lowercase"}
+{"doc_id": "doc-1844", "person_id": "P36", "role": "owner", "surfaces": ["Melanie Patterson", "melanie.patterson@example.org", "+49 158 9059692", "DE97872199825498691782"], "form": "standard"}
+{"doc_id": "doc-1849", "person_id": "P38", "role": "mention", "surfaces": ["magnus.hornich@example.org"], "form": "standard"}
+{"doc_id": "doc-1851", "person_id": "P34", "role": "mention", "surfaces": ["Frau Harris"], "form": "standard"}
+{"doc_id": "doc-1862", "person_id": "P23", "role": "owner", "surfaces": ["Wulf Dörr", "wulf.doerr@example.com", "+49 157 5671130", "DE63580955151723759556"], "form": "standard"}
+{"doc_id": "doc-1868", "person_id": "P47", "role": "mention", "surfaces": ["R. Hale"], "form": "standard"}
+{"doc_id": "doc-1869", "person_id": "P31", "role": "mention", "surfaces": ["Catherine Perkins"], "form": "standard"}
+{"doc_id": "doc-1889", "person_id": "P43", "role": "mention", "surfaces": ["Hövel"], "form": "surname_only"}
+{"doc_id": "doc-1894", "person_id": "P24", "role": "mention", "surfaces": ["Herr Weimer"], "form": "standard"}
+{"doc_id": "doc-1918", "person_id": "P17", "role": "mention", "surfaces": ["L. Meza"], "form": "standard"}
+{"doc_id": "doc-1922", "person_id": "P27", "role": "owner", "surfaces": ["Maike Kühnert", "maike.kuehnert@example.com", "+49 157 9968948", "DE25431007355000294400"], "form": "standard"}
+{"doc_id": "doc-1926", "person_id": "P01", "role": "mention", "surfaces": ["Fred Hernandez"], "form": "standard"}
+{"doc_id": "doc-1929", "person_id": "P35", "role": "owner", "surfaces": ["Gundolf Kaul", "gundolf.kaul@example.net", "DE26657927407793808867"], "form": "standard"}
+{"doc_id": "doc-1933", "person_id": "P41", "role": "owner", "surfaces": ["Sarina Eberth", "sarina.eberth@example.org", "+49 154 9935417", "DE32123734982380551285"], "form": "standard"}
+{"doc_id": "doc-1945", "person_id": "P09", "role": "mention", "surfaces": ["JESSICA.SERRANO@EXAMPLE.NET"], "form": "standard"}
+{"doc_id": "doc-1948", "person_id": "P34", "role": "owner", "surfaces": ["Amy Harris", "amy.harris@example.com", "+49 157 3492263", "DE17557919210741803310"], "form": "standard"}
+{"doc_id": "doc-1956", "person_id": "P15", "role": "near_duplicate", "surfaces": ["Elzbieta Hofmann", "elzbieta.hofmann@example.net", "+49 152 6263809"], "form": "standard"}
+{"doc_id": "doc-1957", "person_id": "P21", "role": "owner", "surfaces": ["Constance Jessel", "constance.jessel@example.net", "+49 154 7675615"], "form": "standard"}
+{"doc_id": "doc-1960", "person_id": "P25", "role": "owner", "surfaces": ["Shannon Roberts", "shannon.roberts@example.com", "+49 153 4891590", "DE98494744677177529159"], "form": "standard"}
+{"doc_id": "doc-1961", "person_id": "P17", "role": "owner", "surfaces": ["Lori Meza", "lori.meza@example.org", "DE92501251309534551819"], "form": "standard"}
+{"doc_id": "doc-1963", "person_id": "P24", "role": "owner", "surfaces": ["Hans-Günther Weimer", "hans-guenther.weimer@example.net", "DE82025003857578242407"], "form": "standard"}
+{"doc_id": "doc-1971", "person_id": "P05", "role": "near_duplicate", "surfaces": ["Amanda Hamilton", "amanda.hamilton@example.com", "+49 151 7655194"], "form": "standard"}
+{"doc_id": "doc-1976", "person_id": "P03", "role": "mention", "surfaces": ["Ms. Diaz"], "form": "standard"}
+{"doc_id": "doc-1982", "person_id": "P50", "role": "owner", "surfaces": ["Joseph Golden", "joseph.golden@example.net", "+49 156 2455421"], "form": "standard"}
+{"doc_id": "doc-1988", "person_id": "P28", "role": "mention", "surfaces": ["Herr Hamann"], "form": "standard"}
+{"doc_id": "doc-1989", "person_id": "P20", "role": "near_duplicate", "surfaces": ["Vanessa Williams", "vanessa.williams@example.org", "+49 151 4660918"], "form": "standard"}
+{"doc_id": "doc-2000", "person_id": "P39", "role": "owner", "surfaces": ["Emily Richards", "emily.richards@example.net", "DE93541887909175451137"], "form": "standard"}

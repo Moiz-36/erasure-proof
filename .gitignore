@@ -4,5 +4,6 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
-# Generated locally: synthetic dataset and Qdrant storage
-data/
+# Qdrant storage is local only. The synthetic dataset and its paraphrase cache are committed,
+# so the benchmark reproduces without Ollama (DECISIONS.md 010).
+data/qdrant/
