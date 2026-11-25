@@ -114,13 +114,9 @@
       "person_id": "P06",
       "appearances": 7,
       "found_high": 5,
-      "found_review": 1,
-      "missed": [
-        "doc-1624"
-      ],
-      "missed_by_role": {
-        "mention": 1
-      },
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
       "by_form": {
         "standard": [
           5,
@@ -131,7 +127,7 @@
           1
         ],
         "typo": [
-          0,
+          1,
           1
         ]
       },
@@ -162,17 +158,16 @@
       "person_id": "P08",
       "appearances": 7,
       "found_high": 5,
-      "found_review": 0,
+      "found_review": 1,
       "missed": [
-        "doc-0707",
         "doc-1404"
       ],
       "missed_by_role": {
-        "mention": 2
+        "mention": 1
       },
       "by_form": {
         "typo": [
-          0,
+          1,
           1
         ],
         "standard": [
@@ -295,20 +290,16 @@
       "person_id": "P14",
       "appearances": 7,
       "found_high": 5,
-      "found_review": 1,
-      "missed": [
-        "doc-1118"
-      ],
-      "missed_by_role": {
-        "mention": 1
-      },
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
       "by_form": {
         "standard": [
           6,
           6
         ],
         "typo": [
-          0,
+          1,
           1
         ]
       },
@@ -391,20 +382,16 @@
       "person_id": "P19",
       "appearances": 7,
       "found_high": 5,
-      "found_review": 1,
-      "missed": [
-        "doc-0574"
-      ],
-      "missed_by_role": {
-        "mention": 1
-      },
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
       "by_form": {
         "standard": [
           6,
           6
         ],
         "typo": [
-          0,
+          1,
           1
         ]
       },
@@ -455,20 +442,16 @@
       "person_id": "P22",
       "appearances": 7,
       "found_high": 5,
-      "found_review": 1,
-      "missed": [
-        "doc-1603"
-      ],
-      "missed_by_role": {
-        "mention": 1
-      },
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
       "by_form": {
         "standard": [
           6,
           6
         ],
         "typo": [
-          0,
+          1,
           1
         ]
       },
@@ -519,16 +502,12 @@
       "person_id": "P25",
       "appearances": 7,
       "found_high": 5,
-      "found_review": 1,
-      "missed": [
-        "doc-0474"
-      ],
-      "missed_by_role": {
-        "mention": 1
-      },
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
       "by_form": {
         "typo": [
-          0,
+          1,
           1
         ],
         "standard": [
@@ -651,20 +630,16 @@
       "person_id": "P32",
       "appearances": 7,
       "found_high": 5,
-      "found_review": 1,
-      "missed": [
-        "doc-0702"
-      ],
-      "missed_by_role": {
-        "mention": 1
-      },
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
       "by_form": {
         "standard": [
           6,
           6
         ],
         "typo": [
-          0,
+          1,
           1
         ]
       },
@@ -723,13 +698,9 @@
       "person_id": "P36",
       "appearances": 7,
       "found_high": 5,
-      "found_review": 1,
-      "missed": [
-        "doc-0932"
-      ],
-      "missed_by_role": {
-        "mention": 1
-      },
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
       "by_form": {
         "standard": [
           5,
@@ -740,7 +711,7 @@
           1
         ],
         "typo": [
-          0,
+          1,
           1
         ]
       },
@@ -799,20 +770,16 @@
       "person_id": "P39",
       "appearances": 7,
       "found_high": 5,
-      "found_review": 1,
-      "missed": [
-        "doc-1364"
-      ],
-      "missed_by_role": {
-        "mention": 1
-      },
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
       "by_form": {
         "standard": [
           6,
           6
         ],
         "typo": [
-          0,
+          1,
           1
         ]
       },
@@ -895,17 +862,12 @@
       "person_id": "P44",
       "appearances": 7,
       "found_high": 5,
-      "found_review": 0,
-      "missed": [
-        "doc-0428",
-        "doc-1186"
-      ],
-      "missed_by_role": {
-        "mention": 2
-      },
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
       "by_form": {
         "typo": [
-          0,
+          2,
           2
         ],
         "standard": [
@@ -1022,10 +984,10 @@
     }
   ],
   "recall_high": 0.7142857142857143,
-  "recall_any": 0.9428571428571428,
+  "recall_any": 0.9742857142857143,
   "fp_high": 0,
   "fp_review": 5,
-  "review_load": 85,
+  "review_load": 96,
   "recall_by_form": {
     "lowercase": [
       7,
@@ -1048,7 +1010,7 @@
       8
     ],
     "typo": [
-      0,
+      11,
       11
     ]
   }

@@ -7,6 +7,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "faker>=40.54.0",
     "qdrant-client>=1.20.0",
+    "rapidfuzz>=3.14.6",
     "sentence-transformers>=6.3.0",
     "typer>=0.29.2",
 ]

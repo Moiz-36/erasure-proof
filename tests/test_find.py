@@ -109,3 +109,43 @@ def test_request_profile_uses_only_raw_identifiers(dataset):
 
 def test_name_not_matched_inside_an_email_address():
     assert find_in_text("Contact: fred.hernandez@example.org", FRED) == []
+
+
+# ---- fuzzy names (DECISIONS.md 011) ----
+
+
+def test_swapped_letters_in_surname_found_as_fuzzy():
+    prof = Profile(first_name="Mark", last_name="Watson")
+    [m] = find_in_text("Spoke to Mark Wtason today.", prof)
+    assert (m.text, m.variant.rule) == ("Mark Wtason", "given+fuzzy")
+
+
+def test_fuzzy_umlaut_surname():
+    prof = Profile(first_name="Kata", last_name="Klingelhöfer")
+    assert [m.text for m in find_in_text("Kata Klineglhöfer rief an", prof)] == [
+        "Kata Klineglhöfer"
+    ]
+
+
+def test_fuzzy_rejects_a_different_name():
+    prof = Profile(first_name="Mark", last_name="Watson")
+    assert find_in_text("Mark Wilson called.", prof) == []  # 3 edits away
+    assert find_in_text("Mork Wtason called.", prof) == []  # two words off
+
+
+def test_fuzzy_needs_two_words_and_a_long_enough_word():
+    prof = Profile(first_name="Jo", last_name="Lee")
+    assert find_in_text("Jo Lea called.", prof) == []  # "Lee" is too short to fuzz
+    prof = Profile(first_name="Mark", last_name="Watson")
+    assert find_in_text("Wtason called.", prof) == []  # surname alone stays out (008)
+
+
+def test_fuzzy_not_inside_an_email():
+    prof = Profile(first_name="Mark", last_name="Watson")
+    assert find_in_text("write to mark.wtason@example.net", prof) == []
+
+
+def test_fuzzy_name_alone_goes_to_review():
+    prof = Profile(first_name="Mark", last_name="Watson", emails=["mark@example.net"])
+    hits = find(prof, [ListStore([chunk("Mark Wtason asked about pricing.")])])
+    assert [h.confidence for h in hits] == ["review"]

@@ -183,8 +183,8 @@ truth stay the main measure (006), and the answer check comes on top of them.
    is missed. Measure how often that happens once the LLM-paraphrased dataset exists.
 3. **Umlauts:** both spellings are generated ("Mueller" and "Muller"), not just the
    correct one.
-4. **Not handled yet:** nicknames (Bob/Robert), Gmail dot and plus aliases, typos. Typos
-   need fuzzy matching (rapidfuzz) in Find, not more variants.
+4. **Not handled yet:** nicknames (Bob/Robert), Gmail dot and plus aliases. Typos
+   are handled by fuzzy matching in Find, not by more variants (see 011).
 
 **Honest limit:** variant recall is 100% on the current dataset, but I wrote the variant rules
 knowing which forms the generator produces. The LLM-paraphrased documents (003, "Later") are
@@ -320,6 +320,51 @@ token, so they kept the template text.
 - **Bug found at scale:** "Maria-Theresia Renner" was written "M. Renner", but the profile only
   produced "M.-T. Renner". It now also generates the first-initial-only form for double
   first names (regression test added).
+
+---
+
+## 011 — Fuzzy name matching for typos
+
+**Status:** Proposed (2026-11-25). Built in `src/erasure_proof/find/content.py`, on by default.
+
+**What it does:** after the exact pass, Find slides over the words of each chunk and compares
+them with every name variant of two or more words (key-normalised, so case and umlauts don't
+count). A run of words matches when every word is exact except one, and that one is:
+- at least **5 letters** long (`FUZZY_MIN_LEN`), and
+- at most **1 edit** away (`FUZZY_MAX_EDITS`), using OSA distance from rapidfuzz, so swapping
+  two neighbouring letters counts as one edit, like a dropped or doubled letter.
+
+"Mark Wtason" and "Kata Klineglhöfer" match. "Mark Wilson", "Mork Wtason" and a bare
+"Wtason" don't. Exact matches win where both hit the same place.
+
+**Rules kept:** fuzzy hits are name hits, so they are weak and follow 009: high only next to a
+strong identifier, otherwise review. Emails, phones and IBANs are never fuzzy, because a
+near-miss there is usually a different person. One-word variants aren't fuzzed, so the
+surname-only rule (008) holds.
+
+**Numbers (2,000 docs, same dataset as 010):**
+
+| | Before | After |
+|---|---|---|
+| Typo forms found | 0/11 | 11/11 |
+| Recall, high + review | 330/350 (94%) | 341/350 (97%) |
+| False positives, high | 0 | 0 |
+| False positives, review | 5 (the decoys) | 5 (the same decoys) |
+| Review load (documents) | 85 | 96 |
+
+**Choices for you:**
+1. **Edit budget: 1 edit, words of 5+ letters.** *Alternative:* 2 edits for words of 10+
+   letters ("Klingelhöfer" written "Klingelhoefr"). More recall, more risk of hitting a
+   different person with a similar long name.
+2. **Fuzzy hits go to review unless a strong identifier is in the chunk** (same as 009).
+   *Alternative:* never let a fuzzy hit be high, even next to an email. Safer, but a typo in a
+   ticket that also has the email would wait for a person.
+3. **On by default.** `find_in_text(..., fuzzy=False)` turns it off.
+
+**Honest limit:** the generator only makes one kind of typo (two neighbouring letters
+swapped), and I wrote the matcher knowing that. 11/11 is a ceiling, not a real-world rate.
+The fair test is typos the generator doesn't make: dropped letters, OCR errors, and typos in
+the first name.
 
 ---
 
