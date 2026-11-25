@@ -87,13 +87,14 @@ def test_every_planted_surface_form_is_matched(dataset):
     """Variant recall on the dataset: each surface form in the ground truth matches the profile.
 
     Checked against ground truth written by the generator, while the profile is built only from
-    the raw identifiers an erasure request would contain.
+    the raw identifiers an erasure request would contain. Hard forms (typo, surname_only,
+    nickname, ...) are excluded on purpose: they are planted to measure Find's misses.
     """
     missed = []
     for person in dataset.planted:
         prof = profile_from_request(person)
         for a in dataset.appearances:
-            if a.person_id != person.person_id:
+            if a.person_id != person.person_id or a.form != "standard":
                 continue
             missed += [(a.doc_id, s) for s in a.surfaces if prof.match(s) is None]
     assert missed == []
@@ -108,3 +109,9 @@ def test_decoy_collides_only_on_weak_variants(dataset):
     hits = [prof.match(s) for s in decoy_surfaces]
     assert any(h and h.strength == "weak" for h in hits)
     assert not any(h and h.strength == "strong" for h in hits)
+
+
+def test_double_first_name_also_matches_single_initial():
+    prof = Profile(first_name="Maria-Theresia", last_name="Renner")
+    assert prof.match("M. Renner") is not None
+    assert prof.match("M.-T. Renner") is not None

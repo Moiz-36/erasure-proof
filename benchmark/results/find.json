@@ -7,20 +7,42 @@
       "found_review": 2,
       "missed": [],
       "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          7,
+          7
+        ]
+      },
       "fp_high": [],
       "fp_review": [
-        "doc-0026"
+        "doc-0760"
       ]
     },
     {
       "person_id": "P02",
       "appearances": 7,
       "found_high": 5,
-      "found_review": 2,
-      "missed": [],
-      "missed_by_role": {},
+      "found_review": 1,
+      "missed": [
+        "doc-1756"
+      ],
+      "missed_by_role": {
+        "mention": 1
+      },
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "surname_only": [
+          0,
+          1
+        ]
+      },
       "fp_high": [],
-      "fp_review": []
+      "fp_review": [
+        "doc-0100"
+      ]
     },
     {
       "person_id": "P03",
@@ -29,8 +51,16 @@
       "found_review": 2,
       "missed": [],
       "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          7,
+          7
+        ]
+      },
       "fp_high": [],
-      "fp_review": []
+      "fp_review": [
+        "doc-0248"
+      ]
     },
     {
       "person_id": "P04",
@@ -39,23 +69,987 @@
       "found_review": 2,
       "missed": [],
       "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "lowercase": [
+          1,
+          1
+        ]
+      },
       "fp_high": [],
-      "fp_review": []
+      "fp_review": [
+        "doc-1525"
+      ]
     },
     {
       "person_id": "P05",
       "appearances": 7,
       "found_high": 5,
+      "found_review": 1,
+      "missed": [
+        "doc-1076"
+      ],
+      "missed_by_role": {
+        "mention": 1
+      },
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "nickname": [
+          0,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": [
+        "doc-0491"
+      ]
+    },
+    {
+      "person_id": "P06",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 1,
+      "missed": [
+        "doc-1624"
+      ],
+      "missed_by_role": {
+        "mention": 1
+      },
+      "by_form": {
+        "standard": [
+          5,
+          5
+        ],
+        "reversed": [
+          1,
+          1
+        ],
+        "typo": [
+          0,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P07",
+      "appearances": 7,
+      "found_high": 5,
       "found_review": 2,
       "missed": [],
       "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "lowercase": [
+          1,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P08",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 0,
+      "missed": [
+        "doc-0707",
+        "doc-1404"
+      ],
+      "missed_by_role": {
+        "mention": 2
+      },
+      "by_form": {
+        "typo": [
+          0,
+          1
+        ],
+        "standard": [
+          5,
+          5
+        ],
+        "surname_only": [
+          0,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P09",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 1,
+      "missed": [
+        "doc-1619"
+      ],
+      "missed_by_role": {
+        "mention": 1
+      },
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "surname_only": [
+          0,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P10",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "lowercase": [
+          1,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P11",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          7,
+          7
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P12",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 1,
+      "missed": [
+        "doc-1316"
+      ],
+      "missed_by_role": {
+        "mention": 1
+      },
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "surname_only": [
+          0,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P13",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "reversed": [
+          1,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P14",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 1,
+      "missed": [
+        "doc-1118"
+      ],
+      "missed_by_role": {
+        "mention": 1
+      },
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "typo": [
+          0,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P15",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          7,
+          7
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P16",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          7,
+          7
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P17",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "lowercase": [
+          1,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P18",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "lowercase": [
+          1,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P19",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 1,
+      "missed": [
+        "doc-0574"
+      ],
+      "missed_by_role": {
+        "mention": 1
+      },
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "typo": [
+          0,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P20",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "reversed": [
+          1,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P21",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "reversed": [
+          1,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P22",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 1,
+      "missed": [
+        "doc-1603"
+      ],
+      "missed_by_role": {
+        "mention": 1
+      },
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "typo": [
+          0,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P23",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 1,
+      "missed": [
+        "doc-0999"
+      ],
+      "missed_by_role": {
+        "mention": 1
+      },
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "surname_only": [
+          0,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P24",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          7,
+          7
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P25",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 1,
+      "missed": [
+        "doc-0474"
+      ],
+      "missed_by_role": {
+        "mention": 1
+      },
+      "by_form": {
+        "typo": [
+          0,
+          1
+        ],
+        "standard": [
+          6,
+          6
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P26",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          7,
+          7
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P27",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "reversed": [
+          1,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P28",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          7,
+          7
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P29",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          7,
+          7
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P30",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 1,
+      "missed": [
+        "doc-0762"
+      ],
+      "missed_by_role": {
+        "mention": 1
+      },
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "surname_only": [
+          0,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P31",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          7,
+          7
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P32",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 1,
+      "missed": [
+        "doc-0702"
+      ],
+      "missed_by_role": {
+        "mention": 1
+      },
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "typo": [
+          0,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P33",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          7,
+          7
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P34",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          7,
+          7
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P35",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          7,
+          7
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P36",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 1,
+      "missed": [
+        "doc-0932"
+      ],
+      "missed_by_role": {
+        "mention": 1
+      },
+      "by_form": {
+        "standard": [
+          5,
+          5
+        ],
+        "reversed": [
+          1,
+          1
+        ],
+        "typo": [
+          0,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P37",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 1,
+      "missed": [
+        "doc-1652"
+      ],
+      "missed_by_role": {
+        "mention": 1
+      },
+      "by_form": {
+        "standard": [
+          5,
+          5
+        ],
+        "lowercase": [
+          1,
+          1
+        ],
+        "surname_only": [
+          0,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P38",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "lowercase": [
+          1,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P39",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 1,
+      "missed": [
+        "doc-1364"
+      ],
+      "missed_by_role": {
+        "mention": 1
+      },
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "typo": [
+          0,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P40",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          7,
+          7
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P41",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          7,
+          7
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P42",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          7,
+          7
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P43",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 1,
+      "missed": [
+        "doc-1889"
+      ],
+      "missed_by_role": {
+        "mention": 1
+      },
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "surname_only": [
+          0,
+          1
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P44",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 0,
+      "missed": [
+        "doc-0428",
+        "doc-1186"
+      ],
+      "missed_by_role": {
+        "mention": 2
+      },
+      "by_form": {
+        "typo": [
+          0,
+          2
+        ],
+        "standard": [
+          5,
+          5
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P45",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          7,
+          7
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P46",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          7,
+          7
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P47",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          7,
+          7
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P48",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "reversed": [
+          2,
+          2
+        ],
+        "standard": [
+          5,
+          5
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P49",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          7,
+          7
+        ]
+      },
+      "fp_high": [],
+      "fp_review": []
+    },
+    {
+      "person_id": "P50",
+      "appearances": 7,
+      "found_high": 5,
+      "found_review": 2,
+      "missed": [],
+      "missed_by_role": {},
+      "by_form": {
+        "standard": [
+          6,
+          6
+        ],
+        "reversed": [
+          1,
+          1
+        ]
+      },
       "fp_high": [],
       "fp_review": []
     }
   ],
   "recall_high": 0.7142857142857143,
-  "recall_any": 1.0,
+  "recall_any": 0.9428571428571428,
   "fp_high": 0,
-  "fp_review": 1,
-  "review_load": 11
+  "fp_review": 5,
+  "review_load": 85,
+  "recall_by_form": {
+    "lowercase": [
+      7,
+      7
+    ],
+    "nickname": [
+      0,
+      1
+    ],
+    "reversed": [
+      9,
+      9
+    ],
+    "standard": [
+      314,
+      314
+    ],
+    "surname_only": [
+      0,
+      8
+    ],
+    "typo": [
+      0,
+      11
+    ]
+  }
 }

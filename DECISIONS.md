@@ -160,7 +160,7 @@ truth stay the main measure (006), and the answer check comes on top of them.
 
 ## 008 — The person profile: strong vs weak variants, matched by key
 
-**Status:** Proposed (settle in Phase 2). Built in `src/erasure_proof/profile.py`.
+**Status:** Decided (2026-11-25). Built in `src/erasure_proof/profile.py`.
 
 **Decision so far:**
 - Each variant is **strong** (email, phone, IBAN, customer ID: unique to one person) or
@@ -173,7 +173,7 @@ truth stay the main measure (006), and the answer check comes on top of them.
   generator, so the ground-truth test (`test_every_planted_surface_form_is_matched`) is a real
   check.
 
-**Choices for you to confirm:**
+**Choices (decided 2026-11-25: 1 and 2 accepted; 3 and 4 stand as written):**
 1. **No gender input.** Every salutation (Mr/Ms/Mrs/Herr/Frau + surname) is generated. Asking an
    erasure requester for extra personal data goes the wrong way under data minimisation, and
    salutations are weak, so a wrong-gender form can't trigger a delete on its own.
@@ -194,7 +194,7 @@ the real test.
 
 ## 009 — Find confidence: high needs a strong identifier in the same chunk
 
-**Status:** Proposed (settle in Phase 2). Built in `src/erasure_proof/find/`.
+**Status:** Decided (2026-11-25). Built in `src/erasure_proof/find/`.
 
 **Decision so far:**
 - **high**: the chunk is tagged with the person's customer ID, or it contains one of their
@@ -214,7 +214,7 @@ deleted the decoy.
 "Fred Hernandez" also matched `fred.hernandez` inside the *namesake's* email. Names now can't
 touch an `@`. Redacting half an email address would have been a silent Erase bug.
 
-**Open for you:**
+**Decided (2026-11-25):** name-only hits stay in review and are never auto-deleted. The review list is the accepted price of zero wrong deletes. Revisit if the full-size review load is unworkable.
 - 10 of 35 real appearances land in review (name-only meeting notes and emails). That is the
   price of zero high false positives. Is a review list of 11 documents for 5 people acceptable,
   or should a full name plus "no other person with that name in the store" count as high?
@@ -238,7 +238,7 @@ Same limit as 008: the templates are known, so 100% here is a ceiling. The LLM-p
 
 ## 010 — The full-size dataset: LLM paraphrasing behind placeholders, plus hard forms
 
-**Status:** Proposed (settle in Phase 2). Built in `benchmark/dataset.py` and
+**Status:** Decided (2026-11-25). Built in `benchmark/dataset.py` and
 `benchmark/paraphrase.py`. This is the "Later" part of 003.
 
 **Size:** 2,000 documents, 50 planted people, 5 decoys (namesakes of P01–P05), 20 staff.
@@ -269,7 +269,7 @@ tagged in the ground truth (`form`):
 ("Schmdit"), `surname_only` ("Schmidt"). Find recall is now reported per form, so the misses
 show up in the numbers instead of being designed away.
 
-**Choices for you to confirm:**
+**Choices (all three accepted 2026-11-25):**
 1. `gemma3:4b` for paraphrasing: about 10 s per document and it kept every token in testing.
    `llama3.1:8b` took 20–65 s and repeated tokens. Paraphrasing isn't the probe model (007),
    so speed wins here.
@@ -277,6 +277,49 @@ show up in the numbers instead of being designed away.
    on templates (that would be about 5 more hours on this laptop). `--paraphrase-fillers` turns
    it on. *Cost:* fillers are repetitive, which makes retrieval look easier than it is.
 3. Hard-form rate of 30%: a guess, not measured from real data. Say so in the README.
+
+### Full-size numbers (2,000 docs, 50 people, 5 decoys, paraphrased; 2026-11-25)
+
+Paraphrasing: 279 of 305 documents rewritten by gemma3:4b. In the other 26, the model dropped a
+token, so they kept the template text.
+
+**Baselines** (top-5 retrieval, 3 probe queries per person):
+
+| Strategy | Appearances leaked | Probe queries leaking | Decoy docs deleted | Mention docs deleted |
+|---|---|---|---|---|
+| None | 350/350 (100%) | 128/150 (85%) | 0/5 | 0/150 |
+| Naive (owner metadata) | 200/350 (57%) | 100/150 (67%) | 0/5 | 0/150 |
+| Keyword (exact name or email) | 104/350 (30%) | 48/150 (32%) | **5/5** | 46/150 |
+
+**Find:**
+
+| Metric | Result |
+|---|---|
+| Recall, high confidence | 250/350 (71%) |
+| Recall, high + review | 330/350 (94%) |
+| False positives, high | **0** |
+| False positives, review | 5 (exactly the 5 decoy namesakes) |
+| Human review load | 85 documents for 50 people |
+
+| Form | Found |
+|---|---|
+| standard | 314/314 (100%) |
+| reversed | 9/9 |
+| lowercase | 7/7 |
+| typo | **0/11** |
+| surname_only | **0/8** (by design, 008) |
+| nickname | **0/1** |
+
+**What it shows:**
+- Every miss is a hard form the profile doesn't cover yet. Typos are the biggest gap, which is
+  what rapidfuzz is for.
+- The keyword baseline deletes all 5 namesakes. Find flags none of them high.
+- "None" only leaks 85% of probe queries, not 100%: at 2,000 documents, some probe queries
+  (mostly email-only queries) don't retrieve the person even before anything is deleted. That's
+  an embedding-model limit, so the retrieval leak rate is a lower bound on what's exposed.
+- **Bug found at scale:** "Maria-Theresia Renner" was written "M. Renner", but the profile only
+  produced "M.-T. Renner". It now also generates the first-initial-only form for double
+  first names (regression test added).
 
 ---
 
@@ -290,6 +333,14 @@ show up in the numbers instead of being designed away.
   list, and record why keeping that list is justified. (Phase 3)
 - [ ] The semantic cache: invalidate entries by the source chunks they came from, not only by
   text match. (Phase 2)
+- [ ] What does "nearby" (009) mean once long documents are chunked, especially semantically?
+  A semantic chunker splits a document by topic, so the header chunk ("Customer: Fred
+  Hernandez <fred@…>") and the complaint chunk ("He was charged twice…") get separated. The
+  name-only chunk then drops to review, and a pronoun-only chunk has no identifier to match at
+  all. Options: spread a strong hit to sibling chunks of the same `doc_id`; delete every chunk
+  of a document the person owns; rely on Verify's similarity and RAG probes for chunks with no
+  identifier. Add a pronoun-only chunk to the benchmark on purpose and measure whether it leaks.
+  Depends on 004. (Phase 3)
 - [x] The RAG demo only retrieves chunks so far. Add answer generation with a local model,
   for example through Ollama, so the RAG probe can check answers. Done 2026-11-24, see 007.
 - [x] A German question ("Was wissen wir über Fred Hernandez?") got "Ich weiß es nicht" while

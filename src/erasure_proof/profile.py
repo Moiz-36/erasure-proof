@@ -189,6 +189,10 @@ class Profile:
                 (f"{initials} {last}", "initial"),
                 (f"{initials.replace('.', '')} {last}", "initial"),
             ]
+            if initials != f"{first[0]}.":
+                # "Maria-Theresia Renner" is also written "M. Renner", not only "M.-T. Renner".
+                # Found by the 2,000-document benchmark, P45.
+                forms.append((f"{first[0]}. {last}", "initial_first_only"))
         # Surname alone is deliberately NOT a variant: "Jones" would hit every Jones in the
         # company. A surname only counts together with a salutation or an initial.
         forms += [(f"{s} {last}", "salutation") for s in SALUTATIONS]
