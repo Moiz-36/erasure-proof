@@ -102,6 +102,16 @@ def test_derived_confidence_follows_the_source():
     assert [h.confidence for h in derived] == ["review"]
 
 
+def test_every_hit_in_a_lossless_store_is_high():
+    class Cache(ListStore):
+        lossless_delete = True
+
+    docs = ListStore([Chunk("d1#0", "d1", "E01", "Meeting with Fred Hernandez.")])
+    cache = Cache([_cache_entry("c-1", "A: noted", ["d1#0"])], location="list:cache")
+    hits = find(FRED, [docs, cache])
+    assert {h.location: h.confidence for h in hits} == {"list:test": "review", "list:cache": "high"}
+
+
 def test_entry_from_unrelated_chunks_is_not_flagged():
     docs = ListStore([Chunk("d1#0", "d1", "E01", "Release notes.")])
     cache = ListStore([_cache_entry("c-1", "A: see wiki", ["d1#0"])], location="list:cache")
@@ -159,9 +169,12 @@ def test_find_on_side_copies(dataset, side):
                 person.person_id
             ]
     assert text_only[cache].recall_by_form()["derived"][0] < d_found
-    # And it never adds a wrong high-confidence hit.
-    for r in with_prov.values():
-        assert r.fp_high == 0
+    # No wrong high-confidence hit outside the cache. In the cache every hit is high (013.1),
+    # so a namesake's question can be dropped too; that costs a cache miss, nothing more.
+    for location, r in with_prov.items():
+        if location != cache:
+            assert r.fp_high == 0
+    assert all(p.found_review == 0 and not p.fp_review for p in with_prov[cache].people)
 
 
 # ---- CLI ----

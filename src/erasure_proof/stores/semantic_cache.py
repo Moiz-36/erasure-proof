@@ -33,6 +33,10 @@ def split_entry(text: str) -> tuple[str, str]:
 
 
 class SemanticCache:
+    # Every entry can be rebuilt by answering the question again, so dropping one by mistake
+    # loses nothing. Find makes every hit here high (DECISIONS.md 013.1).
+    lossless_delete = True
+
     def __init__(self, client: QdrantClient, collection: str = "semantic_cache") -> None:
         self._points = QdrantStore(client, collection)
 

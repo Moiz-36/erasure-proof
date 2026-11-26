@@ -13,6 +13,11 @@ record gets a "derived" hit when one of its sources was hit, with the best confi
 sources. This finds cached answers that never name the person. One level only: a record
 derived from another derived record is not followed.
 
+Lossless stores (DECISIONS.md 013.1): a store with `lossless_delete = True` (the semantic cache)
+only holds copies that can be rebuilt from other stores. Dropping one of its records by mistake
+costs a cache miss, not anyone's data, so a human review adds nothing and every hit there is
+high. In the report these count as "invalidated", not "erased".
+
 "Nearby" currently means "in the same chunk". Chunks are short (DECISIONS.md 004); once long
 documents are split, this becomes a character window.
 """
@@ -20,6 +25,7 @@ documents are split, this becomes a character window.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import replace
 
 from erasure_proof.find.content import find_in_text
 from erasure_proof.find.hits import Confidence, Hit
@@ -32,9 +38,11 @@ __all__ = ["Hit", "find"]
 
 
 def find(profile: Profile, stores: Iterable[Store], *, provenance: bool = True) -> list[Hit]:
+    stores = list(stores)  # iterated twice below
     hits: list[Hit] = []
     confidence_of: dict[str, Confidence] = {}  # chunk_id -> confidence of its direct hits
     derived: list[tuple[str, Chunk]] = []  # (location, chunk) for records with sources
+    lossless = {s.location for s in stores if getattr(s, "lossless_delete", False)}
 
     for store in stores:
         for chunk in store.iter_chunks():
@@ -61,7 +69,7 @@ def find(profile: Profile, stores: Iterable[Store], *, provenance: bool = True) 
                     "high" if "high" in found else "review",
                 )
             )
-    return hits
+    return [replace(h, confidence="high") if h.location in lossless else h for h in hits]
 
 
 def _direct_hits(location: str, chunk: Chunk, profile: Profile) -> list[Hit]:

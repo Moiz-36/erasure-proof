@@ -424,7 +424,8 @@ do better on German, at about 10x the memory.
 
 ## 013 — Side copies: source files, query log and semantic cache; cache entries found by provenance
 
-**Status:** Proposed (2026-11-26). Built in `src/erasure_proof/stores/` (`files.py`,
+**Status:** Choice 1 decided (2026-11-26): the alternative, every cache hit is high. Choices 2
+and 3 still proposed. Built in `src/erasure_proof/stores/` (`files.py`,
 `query_log.py`, `semantic_cache.py`) and `find/__init__.py`. Measured with
 `python -m benchmark side` (`benchmark/side_copies.py`, results in
 `benchmark/results/side_copies.json`).
@@ -452,6 +453,7 @@ only say "this customer"):**
 | Query log | 200 | 44% | 100% (self-service 50/50, via owner tag) | 0 | 122 |
 | Cache, text only | 940 | 4% | **17%** (derived 8/790) | 0 | 122 |
 | Cache, with provenance | 940 | 24% | **85%** (derived 652/790) | 0 | 581 |
+| Cache, provenance + all hits high (choice 1, built) | 940 | **85%** | 85% | 3 | **0** |
 
 **What it shows:**
 - Text matching alone misses almost all of the cache: 790 entries were built from a person's
@@ -464,14 +466,19 @@ only say "this customer"):**
   owner tag on the log row finds them.
 - Zero wrong high-confidence hits in every store.
 
-**Your choices:**
-1. **Confidence of a derived hit = the best confidence of its sources** (built). An entry built
+**Choices:**
+1. **Decided 2026-11-26: every hit in the cache is high.** Was: confidence of a derived hit =
+   the best confidence of its sources. An entry built
    from a name-only mention goes to review. *Alternative:* **any derived hit is high in the
    cache**, because dropping a cache entry loses nothing (the source still exists, the next
    question is answered fresh). That would move most of the 581 cache review items to high, at the cost
    of a rule that depends on the store type ("Erase acts on high hits only" stops being the whole
-   story). I'd pick the alternative for caches only, and write that a cache drop is "invalidate",
-   not "erase".
+   story). **Chosen**, for the cache only: a store marks itself `lossless_delete = True` and
+   Find raises every hit in it to high. The report will call these "invalidated", not "erased".
+   *Result:* cache review load 581 → 0, high recall 24% → 85%. *Cost:* 3 high hits on entries
+   about a namesake (questions like "What do we know about Fred Hernandez?" asked about the
+   decoy). Dropping them means those questions get answered fresh, nothing is lost. The
+   "0 wrong high hits" claim now holds for every store **except** the cache, and says so.
 2. **Source files have no owner tag** (built). A file whose only link to the person is the
    owner tag on its chunk lands in review. *Alternative:* link a file to its chunks by `doc_id`
    and inherit the chunk's confidence. That is the same "spread by doc_id" question as the

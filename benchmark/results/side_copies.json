@@ -2256,8 +2256,8 @@
         {
           "person_id": "P02",
           "appearances": 11,
-          "found_high": 1,
-          "found_review": 10,
+          "found_high": 11,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -2270,17 +2270,17 @@
               3
             ]
           },
-          "fp_high": [],
-          "fp_review": [
+          "fp_high": [
             "c-00106",
             "c-00424"
-          ]
+          ],
+          "fp_review": []
         },
         {
           "person_id": "P03",
           "appearances": 6,
-          "found_high": 4,
-          "found_review": 2,
+          "found_high": 6,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -2297,16 +2297,16 @@
               1
             ]
           },
-          "fp_high": [],
-          "fp_review": [
+          "fp_high": [
             "c-00062"
-          ]
+          ],
+          "fp_review": []
         },
         {
           "person_id": "P04",
           "appearances": 7,
-          "found_high": 6,
-          "found_review": 1,
+          "found_high": 7,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -2373,8 +2373,8 @@
         {
           "person_id": "P06",
           "appearances": 56,
-          "found_high": 2,
-          "found_review": 54,
+          "found_high": 56,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -2393,8 +2393,8 @@
         {
           "person_id": "P07",
           "appearances": 32,
-          "found_high": 4,
-          "found_review": 28,
+          "found_high": 32,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -2442,8 +2442,8 @@
         {
           "person_id": "P09",
           "appearances": 95,
-          "found_high": 2,
-          "found_review": 1,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00004",
             "c-00006",
@@ -2561,8 +2561,8 @@
         {
           "person_id": "P10",
           "appearances": 11,
-          "found_high": 3,
-          "found_review": 8,
+          "found_high": 11,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -2585,8 +2585,8 @@
         {
           "person_id": "P11",
           "appearances": 5,
-          "found_high": 3,
-          "found_review": 2,
+          "found_high": 5,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -2605,8 +2605,8 @@
         {
           "person_id": "P12",
           "appearances": 13,
-          "found_high": 2,
-          "found_review": 11,
+          "found_high": 13,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -2629,8 +2629,8 @@
         {
           "person_id": "P13",
           "appearances": 21,
-          "found_high": 2,
-          "found_review": 19,
+          "found_high": 21,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -2653,8 +2653,8 @@
         {
           "person_id": "P14",
           "appearances": 20,
-          "found_high": 2,
-          "found_review": 18,
+          "found_high": 20,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -2681,8 +2681,8 @@
         {
           "person_id": "P15",
           "appearances": 7,
-          "found_high": 1,
-          "found_review": 6,
+          "found_high": 7,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -2705,8 +2705,8 @@
         {
           "person_id": "P16",
           "appearances": 8,
-          "found_high": 7,
-          "found_review": 1,
+          "found_high": 8,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -2729,8 +2729,8 @@
         {
           "person_id": "P17",
           "appearances": 7,
-          "found_high": 3,
-          "found_review": 4,
+          "found_high": 7,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -2753,8 +2753,8 @@
         {
           "person_id": "P18",
           "appearances": 127,
-          "found_high": 14,
-          "found_review": 113,
+          "found_high": 127,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -2801,8 +2801,8 @@
         {
           "person_id": "P20",
           "appearances": 14,
-          "found_high": 3,
-          "found_review": 11,
+          "found_high": 14,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -2841,8 +2841,8 @@
         {
           "person_id": "P22",
           "appearances": 55,
-          "found_high": 5,
-          "found_review": 50,
+          "found_high": 55,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -2865,8 +2865,8 @@
         {
           "person_id": "P23",
           "appearances": 21,
-          "found_high": 2,
-          "found_review": 2,
+          "found_high": 4,
+          "found_review": 0,
           "missed": [
             "c-00011",
             "c-00018",
@@ -2909,8 +2909,8 @@
         {
           "person_id": "P24",
           "appearances": 3,
-          "found_high": 2,
-          "found_review": 1,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -2929,8 +2929,8 @@
         {
           "person_id": "P25",
           "appearances": 4,
-          "found_high": 2,
-          "found_review": 2,
+          "found_high": 4,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -2953,8 +2953,8 @@
         {
           "person_id": "P26",
           "appearances": 27,
-          "found_high": 12,
-          "found_review": 15,
+          "found_high": 27,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -2977,8 +2977,8 @@
         {
           "person_id": "P27",
           "appearances": 19,
-          "found_high": 2,
-          "found_review": 17,
+          "found_high": 19,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -2997,8 +2997,8 @@
         {
           "person_id": "P28",
           "appearances": 11,
-          "found_high": 7,
-          "found_review": 4,
+          "found_high": 11,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -3021,8 +3021,8 @@
         {
           "person_id": "P29",
           "appearances": 21,
-          "found_high": 19,
-          "found_review": 2,
+          "found_high": 21,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -3045,8 +3045,8 @@
         {
           "person_id": "P30",
           "appearances": 3,
-          "found_high": 1,
-          "found_review": 2,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -3065,8 +3065,8 @@
         {
           "person_id": "P31",
           "appearances": 24,
-          "found_high": 4,
-          "found_review": 20,
+          "found_high": 24,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -3089,8 +3089,8 @@
         {
           "person_id": "P32",
           "appearances": 11,
-          "found_high": 2,
-          "found_review": 9,
+          "found_high": 11,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -3113,8 +3113,8 @@
         {
           "person_id": "P33",
           "appearances": 15,
-          "found_high": 1,
-          "found_review": 14,
+          "found_high": 15,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -3137,8 +3137,8 @@
         {
           "person_id": "P34",
           "appearances": 19,
-          "found_high": 1,
-          "found_review": 18,
+          "found_high": 19,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -3161,8 +3161,8 @@
         {
           "person_id": "P35",
           "appearances": 19,
-          "found_high": 1,
-          "found_review": 18,
+          "found_high": 19,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -3205,8 +3205,8 @@
         {
           "person_id": "P37",
           "appearances": 44,
-          "found_high": 10,
-          "found_review": 20,
+          "found_high": 30,
+          "found_review": 0,
           "missed": [
             "c-00019",
             "c-00045",
@@ -3242,8 +3242,8 @@
         {
           "person_id": "P38",
           "appearances": 25,
-          "found_high": 6,
-          "found_review": 19,
+          "found_high": 25,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -3266,8 +3266,8 @@
         {
           "person_id": "P39",
           "appearances": 18,
-          "found_high": 1,
-          "found_review": 17,
+          "found_high": 18,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -3286,8 +3286,8 @@
         {
           "person_id": "P40",
           "appearances": 4,
-          "found_high": 2,
-          "found_review": 2,
+          "found_high": 4,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -3314,8 +3314,8 @@
         {
           "person_id": "P41",
           "appearances": 15,
-          "found_high": 2,
-          "found_review": 13,
+          "found_high": 15,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -3338,8 +3338,8 @@
         {
           "person_id": "P42",
           "appearances": 9,
-          "found_high": 5,
-          "found_review": 4,
+          "found_high": 9,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -3358,8 +3358,8 @@
         {
           "person_id": "P43",
           "appearances": 20,
-          "found_high": 18,
-          "found_review": 2,
+          "found_high": 20,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -3382,8 +3382,8 @@
         {
           "person_id": "P44",
           "appearances": 4,
-          "found_high": 3,
-          "found_review": 1,
+          "found_high": 4,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -3406,8 +3406,8 @@
         {
           "person_id": "P45",
           "appearances": 5,
-          "found_high": 1,
-          "found_review": 4,
+          "found_high": 5,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -3430,8 +3430,8 @@
         {
           "person_id": "P46",
           "appearances": 5,
-          "found_high": 3,
-          "found_review": 2,
+          "found_high": 5,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -3454,8 +3454,8 @@
         {
           "person_id": "P47",
           "appearances": 22,
-          "found_high": 1,
-          "found_review": 21,
+          "found_high": 22,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -3474,8 +3474,8 @@
         {
           "person_id": "P48",
           "appearances": 4,
-          "found_high": 3,
-          "found_review": 1,
+          "found_high": 4,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -3494,8 +3494,8 @@
         {
           "person_id": "P49",
           "appearances": 8,
-          "found_high": 3,
-          "found_review": 5,
+          "found_high": 8,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -3518,8 +3518,8 @@
         {
           "person_id": "P50",
           "appearances": 5,
-          "found_high": 1,
-          "found_review": 4,
+          "found_high": 5,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -3540,11 +3540,11 @@
           "fp_review": []
         }
       ],
-      "recall_high": 0.23829787234042554,
+      "recall_high": 0.8531914893617021,
       "recall_any": 0.8531914893617021,
-      "fp_high": 0,
-      "fp_review": 3,
-      "review_load": 581,
+      "fp_high": 3,
+      "fp_review": 0,
+      "review_load": 0,
       "recall_by_form": {
         "derived": [
           652,
@@ -5798,8 +5798,8 @@
         {
           "person_id": "P01",
           "appearances": 16,
-          "found_high": 0,
-          "found_review": 5,
+          "found_high": 5,
+          "found_review": 0,
           "missed": [
             "c-00038",
             "c-00148",
@@ -5836,8 +5836,8 @@
         {
           "person_id": "P02",
           "appearances": 11,
-          "found_high": 1,
-          "found_review": 2,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00011",
             "c-00079",
@@ -5861,17 +5861,17 @@
               3
             ]
           },
-          "fp_high": [],
-          "fp_review": [
+          "fp_high": [
             "c-00106",
             "c-00424"
-          ]
+          ],
+          "fp_review": []
         },
         {
           "person_id": "P03",
           "appearances": 6,
-          "found_high": 0,
-          "found_review": 5,
+          "found_high": 5,
+          "found_review": 0,
           "missed": [
             "c-00443"
           ],
@@ -5898,8 +5898,8 @@
         {
           "person_id": "P04",
           "appearances": 7,
-          "found_high": 0,
-          "found_review": 5,
+          "found_high": 5,
+          "found_review": 0,
           "missed": [
             "c-00256",
             "c-00396"
@@ -5927,8 +5927,8 @@
         {
           "person_id": "P05",
           "appearances": 18,
-          "found_high": 1,
-          "found_review": 4,
+          "found_high": 5,
+          "found_review": 0,
           "missed": [
             "c-00037",
             "c-00088",
@@ -5971,8 +5971,8 @@
         {
           "person_id": "P06",
           "appearances": 56,
-          "found_high": 1,
-          "found_review": 2,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00004",
             "c-00013",
@@ -6047,8 +6047,8 @@
         {
           "person_id": "P07",
           "appearances": 32,
-          "found_high": 1,
-          "found_review": 1,
+          "found_high": 2,
+          "found_review": 0,
           "missed": [
             "c-00016",
             "c-00020",
@@ -6105,8 +6105,8 @@
         {
           "person_id": "P08",
           "appearances": 7,
-          "found_high": 1,
-          "found_review": 2,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00061",
             "c-00074",
@@ -6132,8 +6132,8 @@
         {
           "person_id": "P09",
           "appearances": 95,
-          "found_high": 0,
-          "found_review": 3,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00004",
             "c-00006",
@@ -6251,8 +6251,8 @@
         {
           "person_id": "P10",
           "appearances": 11,
-          "found_high": 2,
-          "found_review": 1,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00194",
             "c-00274",
@@ -6286,8 +6286,8 @@
         {
           "person_id": "P11",
           "appearances": 5,
-          "found_high": 0,
-          "found_review": 3,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00105",
             "c-00184"
@@ -6311,8 +6311,8 @@
         {
           "person_id": "P12",
           "appearances": 13,
-          "found_high": 0,
-          "found_review": 3,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00018",
             "c-00053",
@@ -6348,8 +6348,8 @@
         {
           "person_id": "P13",
           "appearances": 21,
-          "found_high": 0,
-          "found_review": 3,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00019",
             "c-00045",
@@ -6393,8 +6393,8 @@
         {
           "person_id": "P14",
           "appearances": 20,
-          "found_high": 0,
-          "found_review": 3,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00007",
             "c-00061",
@@ -6441,8 +6441,8 @@
         {
           "person_id": "P15",
           "appearances": 7,
-          "found_high": 0,
-          "found_review": 3,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00001",
             "c-00179",
@@ -6472,8 +6472,8 @@
         {
           "person_id": "P16",
           "appearances": 8,
-          "found_high": 1,
-          "found_review": 2,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00039",
             "c-00168",
@@ -6504,8 +6504,8 @@
         {
           "person_id": "P17",
           "appearances": 7,
-          "found_high": 2,
-          "found_review": 1,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00276",
             "c-00300",
@@ -6535,8 +6535,8 @@
         {
           "person_id": "P18",
           "appearances": 127,
-          "found_high": 0,
-          "found_review": 3,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00003",
             "c-00004",
@@ -6690,8 +6690,8 @@
         {
           "person_id": "P19",
           "appearances": 3,
-          "found_high": 1,
-          "found_review": 2,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -6710,8 +6710,8 @@
         {
           "person_id": "P20",
           "appearances": 14,
-          "found_high": 2,
-          "found_review": 1,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00066",
             "c-00087",
@@ -6744,8 +6744,8 @@
         {
           "person_id": "P21",
           "appearances": 7,
-          "found_high": 2,
-          "found_review": 1,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00185",
             "c-00311",
@@ -6771,8 +6771,8 @@
         {
           "person_id": "P22",
           "appearances": 55,
-          "found_high": 0,
-          "found_review": 3,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00001",
             "c-00006",
@@ -6850,8 +6850,8 @@
         {
           "person_id": "P23",
           "appearances": 21,
-          "found_high": 0,
-          "found_review": 3,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00011",
             "c-00018",
@@ -6895,8 +6895,8 @@
         {
           "person_id": "P24",
           "appearances": 3,
-          "found_high": 2,
-          "found_review": 1,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -6915,8 +6915,8 @@
         {
           "person_id": "P25",
           "appearances": 4,
-          "found_high": 0,
-          "found_review": 3,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00023"
           ],
@@ -6943,8 +6943,8 @@
         {
           "person_id": "P26",
           "appearances": 27,
-          "found_high": 1,
-          "found_review": 2,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00011",
             "c-00062",
@@ -6994,8 +6994,8 @@
         {
           "person_id": "P27",
           "appearances": 19,
-          "found_high": 1,
-          "found_review": 2,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00030",
             "c-00043",
@@ -7033,8 +7033,8 @@
         {
           "person_id": "P28",
           "appearances": 11,
-          "found_high": 0,
-          "found_review": 3,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00002",
             "c-00039",
@@ -7068,8 +7068,8 @@
         {
           "person_id": "P29",
           "appearances": 21,
-          "found_high": 1,
-          "found_review": 2,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00016",
             "c-00020",
@@ -7113,8 +7113,8 @@
         {
           "person_id": "P30",
           "appearances": 3,
-          "found_high": 0,
-          "found_review": 3,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [],
           "missed_by_role": {},
           "by_form": {
@@ -7133,8 +7133,8 @@
         {
           "person_id": "P31",
           "appearances": 24,
-          "found_high": 0,
-          "found_review": 3,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00003",
             "c-00025",
@@ -7181,8 +7181,8 @@
         {
           "person_id": "P32",
           "appearances": 11,
-          "found_high": 2,
-          "found_review": 1,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00003",
             "c-00025",
@@ -7216,8 +7216,8 @@
         {
           "person_id": "P33",
           "appearances": 15,
-          "found_high": 1,
-          "found_review": 2,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00017",
             "c-00040",
@@ -7255,8 +7255,8 @@
         {
           "person_id": "P34",
           "appearances": 19,
-          "found_high": 1,
-          "found_review": 2,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00037",
             "c-00086",
@@ -7298,8 +7298,8 @@
         {
           "person_id": "P35",
           "appearances": 19,
-          "found_high": 0,
-          "found_review": 3,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00049",
             "c-00055",
@@ -7337,8 +7337,8 @@
         {
           "person_id": "P36",
           "appearances": 9,
-          "found_high": 2,
-          "found_review": 1,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00062",
             "c-00230",
@@ -7370,8 +7370,8 @@
         {
           "person_id": "P37",
           "appearances": 44,
-          "found_high": 1,
-          "found_review": 2,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00019",
             "c-00045",
@@ -7434,8 +7434,8 @@
         {
           "person_id": "P38",
           "appearances": 25,
-          "found_high": 0,
-          "found_review": 3,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00049",
             "c-00071",
@@ -7483,8 +7483,8 @@
         {
           "person_id": "P39",
           "appearances": 18,
-          "found_high": 1,
-          "found_review": 2,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00007",
             "c-00085",
@@ -7521,8 +7521,8 @@
         {
           "person_id": "P40",
           "appearances": 4,
-          "found_high": 1,
-          "found_review": 2,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00463"
           ],
@@ -7553,8 +7553,8 @@
         {
           "person_id": "P41",
           "appearances": 15,
-          "found_high": 1,
-          "found_review": 2,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00019",
             "c-00045",
@@ -7592,8 +7592,8 @@
         {
           "person_id": "P42",
           "appearances": 9,
-          "found_high": 2,
-          "found_review": 1,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00126",
             "c-00137",
@@ -7621,8 +7621,8 @@
         {
           "person_id": "P43",
           "appearances": 20,
-          "found_high": 1,
-          "found_review": 2,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00065",
             "c-00138",
@@ -7665,8 +7665,8 @@
         {
           "person_id": "P44",
           "appearances": 4,
-          "found_high": 1,
-          "found_review": 2,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00112"
           ],
@@ -7693,8 +7693,8 @@
         {
           "person_id": "P45",
           "appearances": 5,
-          "found_high": 1,
-          "found_review": 2,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00184",
             "c-00439"
@@ -7722,8 +7722,8 @@
         {
           "person_id": "P46",
           "appearances": 5,
-          "found_high": 1,
-          "found_review": 2,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00061",
             "c-00264"
@@ -7751,8 +7751,8 @@
         {
           "person_id": "P47",
           "appearances": 22,
-          "found_high": 0,
-          "found_review": 3,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00001",
             "c-00007",
@@ -7793,8 +7793,8 @@
         {
           "person_id": "P48",
           "appearances": 4,
-          "found_high": 1,
-          "found_review": 2,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00463"
           ],
@@ -7817,8 +7817,8 @@
         {
           "person_id": "P49",
           "appearances": 8,
-          "found_high": 0,
-          "found_review": 3,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00185",
             "c-00256",
@@ -7849,8 +7849,8 @@
         {
           "person_id": "P50",
           "appearances": 5,
-          "found_high": 0,
-          "found_review": 3,
+          "found_high": 3,
+          "found_review": 0,
           "missed": [
             "c-00066",
             "c-00484"
@@ -7876,11 +7876,11 @@
           "fp_review": []
         }
       ],
-      "recall_high": 0.039361702127659576,
+      "recall_high": 0.16702127659574467,
       "recall_any": 0.16702127659574467,
-      "fp_high": 0,
-      "fp_review": 2,
-      "review_load": 122,
+      "fp_high": 2,
+      "fp_review": 0,
+      "review_load": 0,
       "recall_by_form": {
         "derived": [
           8,

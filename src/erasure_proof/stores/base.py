@@ -8,6 +8,9 @@ an optional owner tag and, for derived records, the chunk IDs they came from.
 Chunk IDs must be unique across all stores scanned together, because `derived_from` refers to
 them by ID alone. The adapters keep them apart by shape: "doc-0001#0" (vector chunk),
 "doc-0001.txt" (file), "q-…" (query log), "c-…" (cache entry).
+
+Optional attribute: `lossless_delete = True` marks a store whose records are rebuildable
+copies (the semantic cache). Find treats every hit in it as high (DECISIONS.md 013.1).
 """
 
 from __future__ import annotations
