@@ -16,7 +16,7 @@ from typing import Protocol
 
 from erasure_proof.records import Chunk
 
-DEFAULT_MODEL = "gemma3:4b"
+DEFAULT_MODEL = "llama3.1:8b"  # DECISIONS.md 007
 DEFAULT_OLLAMA_URL = "http://localhost:11434"
 
 SYSTEM_PROMPT = (

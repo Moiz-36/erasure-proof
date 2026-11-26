@@ -56,7 +56,7 @@ class Step:
     hits: tuple[Hit, ...]
 
 
-NEAR_COPY_THRESHOLD = 0.9
+NEAR_COPY_THRESHOLD = 0.8  # DECISIONS.md 014.2
 
 
 @dataclass(frozen=True)

@@ -2202,10 +2202,10 @@
     "info": {
       "complete": 50,
       "requests": 50,
-      "seconds_per_request": 2.8534250780000185,
+      "seconds_per_request": 2.537465816000113,
       "rounds_max": 1,
       "review_left": 96,
-      "near_copies_kept": 49
+      "near_copies_kept": 50
     },
     "leak_rate": 0.2857142857142857,
     "retrieval_leak_rate": 0.4066666666666667
@@ -2641,12 +2641,12 @@
     "info": {
       "complete": 50,
       "requests": 50,
-      "seconds_per_request": 2.7599160739999204,
+      "seconds_per_request": 2.5626899779999803,
       "rounds_max": 1,
       "review_shown": 96,
       "review_approved": 91,
-      "near_copies_asked": 49,
-      "of_which_forwards": 49
+      "near_copies_asked": 50,
+      "of_which_forwards": 50
     },
     "leak_rate": 0.025714285714285714,
     "retrieval_leak_rate": 0.02666666666666667

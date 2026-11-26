@@ -41,7 +41,7 @@ docker compose up -d
 uv run python -m benchmark baseline --qdrant-url http://localhost:6333
 
 # Small RAG demo over the dataset (needs the Qdrant server above, and Ollama for answers:
-# `ollama pull gemma3:4b`)
+# `ollama pull llama3.1:8b`)
 uv run erasure-proof index
 uv run erasure-proof ask "What do we know about <a name from data/dataset/people.json>?"
 uv run erasure-proof ask "..." --no-answer   # retrieval only, no Ollama needed

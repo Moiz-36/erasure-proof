@@ -117,10 +117,16 @@ the benchmark honest.
 
 ---
 
-## 007 — Answer generation: a local model through Ollama, default gemma3:4b
+## 007 — Answer generation: a local model through Ollama, default llama3.1:8b
 
-**Status:** Proposed (settle before the RAG probe in Phase 3). Local + Ollama is decided; the
-model is not.
+**Status:** Decided (2026-11-26): `llama3.1:8b` is the default (`generate.py`).
+
+**Why llama3.1:8b:** gemma3:4b said "Ich weiß es nicht" while the data was retrievable. For a
+leak probe a false "I don't know" is the dangerous failure: it reports clean when it isn't.
+llama3.1 answered in both languages. Speed is the cost: about 6 s per answer once loaded
+(26 s for the first, cold). Re-checked 2026-11-26 through `OllamaGenerator`: the German answer
+gave the IBAN, the English one the email, so the answer check catches both. The dataset
+paraphraser (010) stays on gemma3:4b; that's a different job and the dataset is already built.
 
 **Decision so far:** `erasure_proof/generate.py` sends the top-k chunks to Ollama's
 `/api/generate` with temperature 0 and a fixed seed, using only the standard library (no new
@@ -371,8 +377,8 @@ the first name.
 
 ## 012 — Name recognition: spaCy directly, not Presidio; not part of Find's match yet
 
-**Status:** Choice 1 decided (2026-11-26): spaCy directly, not Presidio. Choices 2 and 3 still
-proposed. Measured with `python -m benchmark ner`
+**Status:** Decided (2026-11-26). 1: spaCy directly, not Presidio. 2: NER stays out of Find's
+matching. 3: options **a now, c in Phase 3** (Verify cross-check, still to build). Measured with `python -m benchmark ner`
 (`benchmark/ner_eval.py`, results in `benchmark/results/ner.json`). spaCy and Presidio are in an
 optional dependency group (`uv sync --group ner`), so the core install stays small.
 
@@ -497,7 +503,7 @@ request and slow for a batch.
 ## 014 — Erase: delete what the person owns, redact what only mentions them
 
 **Status:** Decided (2026-11-26). 1: ask a human, keep the redacted copy by default (built,
-see 014.1). 2 and 3: accepted as recommended. 014.2 (the near-copy threshold) is Proposed.
+see 014.1). 2 and 3: accepted as recommended. 014.2: threshold 0.8.
 Built in `src/erasure_proof/erase/` and
 `src/erasure_proof/pipeline.py`.
 
@@ -573,7 +579,7 @@ about). 1 of the 50 forwards was not asked: it scored 0.893. Leak numbers didn't
 redaction had already removed the person from those copies; the question is about the leftover
 complaint text, which the benchmark doesn't count as a leak.
 
-### 014.2 — Near-copy threshold (Proposed)
+### 014.2 — Near-copy threshold: 0.8 (Decided 2026-11-26)
 
 Max cosine to the person's own documents, measured on the 2,000-doc set (old vectors):
 
@@ -589,11 +595,14 @@ the safe default anyway). *Caveat to say in an interview:* the gap is this large
 synthetic forwards are near-verbatim copies. A real forward with a long reply on top would score
 lower. The threshold is a constant, so it's easy to tune on real data.
 
+**Result at 0.8 (re-run 2026-11-26):** 50 questions, all 50 real forwards. Leak numbers
+unchanged (tool + review 3%).
+
 ---
 
 ## 015 — Verify: three probes, fail only on strong identifiers, max 3 rounds
 
-**Status:** Proposed (2026-11-26). Built in `src/erasure_proof/verify/`. Settles the Verify part
+**Status:** 2 decided (2026-11-26); 1 and 3 still Proposed. Built in `src/erasure_proof/verify/`. Settles the Verify part
 of 006.
 
 | Probe | What it does | Fails when | Warns when |
@@ -614,10 +623,11 @@ benchmark's ground truth (006) stays the real measure.
 1. **Similarity only warns, never fails.** A redacted near-copy is *supposed* to be close.
    Failing on it would block every run with a forwarded ticket. *Alternative:* fail when the close
    chunk still has the person's name.
-2. **Threshold 0.9.** A guess. Measure it next: how many warns per request, and how many of those
+2. **Decided (2026-11-26): keep 0.9 for now.** A guess. Measure it next: how many warns per request, and how many of those
    are real missed copies.
-3. **The answer check is off by default**, because 007 (which model) is still open and gemma3:4b
-   once said "I don't know" while the data was retrievable. Settle 007 before turning it on.
+3. **The answer check is off by default**, because gemma3:4b once said "I don't know" while the
+   data was retrievable. 007 is now decided (llama3.1:8b), so the question is only whether to
+   turn it on by default: it adds roughly 4 answers x 6 s = ~25 s per request.
 
 ---
 
