@@ -7,6 +7,7 @@ from collections.abc import Iterator, Sequence
 
 from qdrant_client import QdrantClient, models
 
+from erasure_proof.embed import Embedder
 from erasure_proof.records import Chunk
 
 # Qdrant point IDs must be UUIDs or integers. Deriving them from chunk_id with uuid5 means the
@@ -87,6 +88,23 @@ class QdrantStore:
             points_selector=models.PointIdsList(points=[point_id(c) for c in chunk_ids]),
             wait=True,
         )
+
+    def replace_chunks(self, chunks: Sequence[Chunk], embedder: Embedder) -> None:
+        """Re-embed and overwrite. Same point IDs (uuid5 of chunk_id), so upsert replaces."""
+        if chunks:
+            self.upsert(chunks, embedder.embed([c.text for c in chunks]))
+
+    def get_vectors(self, chunk_ids: Sequence[str]) -> dict[str, list[float]]:
+        """The stored vectors of these chunks. Verify uses them as similarity probes."""
+        if not chunk_ids:
+            return {}
+        points = self.client.retrieve(
+            self.collection,
+            ids=[point_id(c) for c in chunk_ids],
+            with_payload=True,
+            with_vectors=True,
+        )
+        return {(p.payload or {})["chunk_id"]: list(p.vector) for p in points}
 
     def delete_by_owner(self, owner_id: str) -> int:
         """Delete every point whose metadata names this owner. Returns how many were deleted."""

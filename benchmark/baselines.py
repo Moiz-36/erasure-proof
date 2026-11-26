@@ -1,28 +1,34 @@
-"""The deletion strategies the tool is compared against."""
+"""The deletion strategies compared in the benchmark: three baselines and the tool itself."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
+from statistics import mean
 
-from benchmark.dataset import Person
+from benchmark.dataset import Dataset
+from benchmark.find_eval import request_profile
+from erasure_proof.embed import Embedder
+from erasure_proof.pipeline import erase_person
 from erasure_proof.stores.qdrant import QdrantStore
 
-Strategy = Callable[[QdrantStore, Sequence[Person]], None]
+# A strategy may return a few numbers about itself (time, rounds); baselines return None.
+Strategy = Callable[[QdrantStore, Dataset, Embedder], dict | None]
 
 
-def no_delete(store: QdrantStore, people: Sequence[Person]) -> None:
+def no_delete(store: QdrantStore, dataset: Dataset, embedder: Embedder) -> None:
     """Reference point: everything is still there."""
 
 
-def naive(store: QdrantStore, people: Sequence[Person]) -> None:
+def naive(store: QdrantStore, dataset: Dataset, embedder: Embedder) -> None:
     """Delete only the points whose metadata names the person as owner."""
-    for p in people:
+    for p in dataset.planted:
         store.delete_by_owner(p.person_id)
 
 
-def keyword(store: QdrantStore, people: Sequence[Person]) -> None:
+def keyword(store: QdrantStore, dataset: Dataset, embedder: Embedder) -> None:
     """Naive, plus delete any chunk containing the person's exact full name or email."""
-    naive(store, people)
+    naive(store, dataset, embedder)
+    people = dataset.planted
     doomed = [
         c.chunk_id
         for c in store.iter_chunks()
@@ -31,4 +37,49 @@ def keyword(store: QdrantStore, people: Sequence[Person]) -> None:
     store.delete_chunks(doomed)
 
 
-STRATEGIES: dict[str, Strategy] = {"none": no_delete, "naive": naive, "keyword": keyword}
+def _tool(store: QdrantStore, dataset: Dataset, embedder: Embedder, review: bool) -> dict:
+    runs, shown, approved = [], 0, 0
+    for p in dataset.planted:
+        reviewer = None
+        if review:
+            # A perfect human: approves a review record exactly when the ground truth says it
+            # is this person. Real reviewers make mistakes, so this is a best case.
+            mine = {a.doc_id for a in dataset.appearances if a.person_id == p.person_id}
+
+            def reviewer(location, chunk_id, doc_id, mine=mine):
+                nonlocal shown, approved
+                shown += 1
+                approved += doc_id in mine
+                return doc_id in mine
+
+        runs.append(erase_person(request_profile(p), [store], store, embedder, reviewer=reviewer))
+    info = {
+        "complete": sum(r.complete for r in runs),
+        "requests": len(runs),
+        "seconds_per_request": mean(r.seconds for r in runs),
+        "rounds_max": max(len(r.rounds) for r in runs),
+    }
+    if review:
+        info |= {"review_shown": shown, "review_approved": approved}
+    else:
+        info["review_left"] = sum(len({(h.location, h.chunk_id) for h in r.review}) for r in runs)
+    return info
+
+
+def tool(store: QdrantStore, dataset: Dataset, embedder: Embedder) -> dict:
+    """Erasure Proof on its own: Find, Erase, Verify. Review records are left alone."""
+    return _tool(store, dataset, embedder, review=False)
+
+
+def tool_review(store: QdrantStore, dataset: Dataset, embedder: Embedder) -> dict:
+    """Erasure Proof plus a (perfect) human working through the review list."""
+    return _tool(store, dataset, embedder, review=True)
+
+
+STRATEGIES: dict[str, Strategy] = {
+    "none": no_delete,
+    "naive": naive,
+    "keyword": keyword,
+    "tool": tool,
+    "tool+review": tool_review,
+}

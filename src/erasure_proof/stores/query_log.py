@@ -18,6 +18,7 @@ from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
+from erasure_proof.embed import Embedder
 from erasure_proof.records import Chunk
 
 
@@ -68,17 +69,26 @@ class QueryLogStore:
             )
 
     def delete_chunks(self, chunk_ids: Sequence[str]) -> None:
-        """Rewrite the log without these rows.
+        drop = set(chunk_ids)
+        if drop:
+            self._rewrite(lambda row: None if row["id"] in drop else row)
+
+    def replace_chunks(self, chunks: Sequence[Chunk], embedder: Embedder | None = None) -> None:
+        new_text = {c.chunk_id: c.text for c in chunks}
+        if new_text:
+            self._rewrite(lambda row: row | {"query": new_text.get(row["id"], row["query"])})
+
+    def _rewrite(self, change) -> None:
+        """Rewrite the log, applying `change` to each row (None drops it).
 
         Written to a temporary file and swapped in with os.replace, so a crash halfway leaves
         either the old log or the new one, never a half-written file.
         """
-        drop = set(chunk_ids)
-        if not drop or not self.path.exists():
+        if not self.path.exists():
             return
-        keep = [row for row in self._rows() if row["id"] not in drop]
+        rows = [r for r in (change(row) for row in self._rows()) if r is not None]
         tmp = self.path.with_suffix(self.path.suffix + ".tmp")
         with tmp.open("w", encoding="utf-8") as f:
-            for row in keep:
+            for row in rows:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
         os.replace(tmp, self.path)

@@ -3,7 +3,7 @@ from benchmark.measure import measure
 
 
 def run(name, store, embedder, dataset):
-    STRATEGIES[name](store, dataset.planted)
+    STRATEGIES[name](store, dataset, embedder)
     return measure(name, store, embedder, dataset)
 
 

@@ -494,6 +494,93 @@ request and slow for a batch.
 
 ---
 
+## 014 — Erase: delete what the person owns, redact what only mentions them
+
+**Status:** Proposed (2026-11-26). Built in `src/erasure_proof/erase/` and
+`src/erasure_proof/pipeline.py`.
+
+**The rule, one action per record, in this order:**
+1. Every hit is review, and no human approved it → **skip** (stays on the review list).
+2. In a lossless store (the cache) → **invalidate** (013.1).
+3. The person owns the document (an owner-tag hit on this `doc_id` in *any* store) →
+   **delete**. This includes the source file with the same `doc_id`, even if its own text only
+   had the name. That settles 013.2 the simple way.
+4. A hit with no span (a derived hit) → **delete**.
+5. Otherwise → **redact**: each matched span becomes a typed placeholder (`[NAME]`, `[EMAIL]`,
+   `[PHONE]`, `[IBAN]`, `[ID]`), the chunk is **re-embedded** and overwritten under the same
+   point ID. The old vector came from the text with the person in it, and embeddings can be
+   turned back into text, so keeping it would keep the person.
+
+`plan()` only reads hits, so `erasure-proof erase` without `--apply` shows exactly what would
+happen. A redaction checks that each span still holds the matched text; if the record changed
+since Find, it's skipped as "stale" and the next round tries again.
+
+**Full-size numbers (2,000 docs, 50 requests, in-memory Qdrant, `python -m benchmark baseline`):**
+
+| Strategy | Appearances leaked | Probe queries leaking | Namesake docs deleted | Mention docs deleted | Mention text kept |
+|---|---|---|---|---|---|
+| None | 350/350 (100%) | 128/150 (85%) | 0/5 | 0/150 | 100% |
+| Naive | 200/350 (57%) | 100/150 (67%) | 0/5 | 0/150 | 100% |
+| Keyword | 104/350 (30%) | 48/150 (32%) | **5/5** | 46/150 | 72% |
+| **Tool, on its own** | 100/350 (29%) | 61/150 (41%) | **0/5** | **0/150** | 100% |
+| **Tool + review** | **9/350 (3%)** | **4/150 (3%)** | **0/5** | **0/150** | 100% |
+
+2.6 s per request. Every request passed Verify in one round. 96 review records for 50 people;
+the (perfect) reviewer approved 91 and rejected the 5 namesakes.
+
+**What it shows:**
+- On its own, the tool leaks about as much as keyword (29% vs 30%), but costs nothing: no
+  namesake touched, no meeting note deleted. The leaks are the name-only mentions it is *not
+  allowed* to act on (009).
+- With a human working through the review list (~2 records per request) it leaks 3%, and those
+  9 are the surname-only and nickname mentions Find skips by design (008, 012).
+- "Mention text kept: 100%" is partly by construction: it measures the text that isn't the
+  person, and redaction only removes the person. Keyword's 72% is the real comparison.
+
+**Your choices:**
+1. **Delete when the person owns the document, redact otherwise** (built). *Alternative:* also
+   delete near-duplicates (a forwarded copy of their ticket). Redacting a forward leaves the
+   complaint text ("charged twice for the March invoice") with no identifier. That's probably not
+   personal data any more, but a lawyer could disagree.
+2. **Typed placeholders** (built): the reader sees that an email was there. *Alternatives:*
+   one `[REDACTED]` for everything (reveals less), or a stable pseudonym ("Customer A") so a
+   document with two people still reads.
+3. **How the benchmark shows review** (built): both rows, "tool on its own" and "tool + review"
+   with a *perfect* reviewer taken from the ground truth. A real reviewer makes mistakes, so the
+   3% is a best case. Say that next to the number.
+
+---
+
+## 015 — Verify: three probes, fail only on strong identifiers, max 3 rounds
+
+**Status:** Proposed (2026-11-26). Built in `src/erasure_proof/verify/`. Settles the Verify part
+of 006.
+
+| Probe | What it does | Fails when | Warns when |
+|---|---|---|---|
+| identifiers | Find again over every store | any high hit is left | (review hits are counted, not graded) |
+| similarity | old vectors of every deleted/redacted chunk as queries, top-5 | never | an untouched chunk scores ≥ 0.9: a likely copy Find missed |
+| retrieval | "Fred Hernandez", "What do we know about…?" (EN and DE), the email; top-5 chunks, and the answer if `--answers` | a strong identifier comes back | only a name form comes back (could be the namesake) |
+
+The run is **complete** when no probe fails. Otherwise it goes back to Find and Erase, up to 3
+rounds, then stops as **incomplete** for a human. Probe details are chunk IDs and rule names,
+never text, so they can go into the Phase 4 report as they are.
+
+**Honest limit:** identifiers and retrieval use Find's own matcher, so they can't see what Find
+can't see. The similarity probe is the one check that doesn't depend on matching text, and the
+benchmark's ground truth (006) stays the real measure.
+
+**Your choices:**
+1. **Similarity only warns, never fails.** A redacted near-copy is *supposed* to be close.
+   Failing on it would block every run with a forwarded ticket. *Alternative:* fail when the close
+   chunk still has the person's name.
+2. **Threshold 0.9.** A guess. Measure it next: how many warns per request, and how many of those
+   are real missed copies.
+3. **The answer check is off by default**, because 007 (which model) is still open and gemma3:4b
+   once said "I don't know" while the data was retrievable. Settle 007 before turning it on.
+
+---
+
 ## Open questions
 
 - [ ] Does Qdrant's delete physically remove data, and when? Check segments, the write-ahead

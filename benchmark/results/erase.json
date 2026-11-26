@@ -1,0 +1,2651 @@
+[
+  {
+    "strategy": "none",
+    "people": [
+      {
+        "person_id": "P01",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "near_duplicate": 1,
+          "mention": 3,
+          "owner": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P02",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "near_duplicate": 1,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P03",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P04",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "mention": 3,
+          "owner": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P05",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "mention": 3,
+          "owner": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P06",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P07",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P08",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1,
+          "owner": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P09",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P10",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P11",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "near_duplicate": 1,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P12",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "mention": 3,
+          "owner": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P13",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "mention": 3,
+          "owner": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P14",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "mention": 3,
+          "owner": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P15",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P16",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P17",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P18",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "mention": 3,
+          "owner": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P19",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "near_duplicate": 1,
+          "owner": 3,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P20",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P21",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "near_duplicate": 1,
+          "mention": 3,
+          "owner": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P22",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P23",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "mention": 3,
+          "owner": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P24",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1,
+          "owner": 3
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P25",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1,
+          "owner": 3
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P26",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "near_duplicate": 1,
+          "owner": 3,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P27",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1,
+          "owner": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P28",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P29",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "near_duplicate": 1,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P30",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "mention": 3,
+          "owner": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P31",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "near_duplicate": 1,
+          "owner": 3,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P32",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P33",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1,
+          "owner": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P34",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "near_duplicate": 1,
+          "mention": 3,
+          "owner": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P35",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P36",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P37",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "mention": 3,
+          "owner": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P38",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "near_duplicate": 1,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P39",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P40",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P41",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P42",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P43",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P44",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "mention": 3,
+          "owner": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P45",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "mention": 3,
+          "owner": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P46",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P47",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1,
+          "owner": 3
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P48",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "mention": 3,
+          "owner": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P49",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "owner": 3,
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P50",
+        "appearances": 7,
+        "leaked": 7,
+        "leaked_by_role": {
+          "mention": 3,
+          "owner": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      }
+    ],
+    "decoy_docs_deleted": 0,
+    "decoy_docs_total": 5,
+    "mention_docs_deleted": 0,
+    "mention_docs_total": 150,
+    "mention_text_kept": 1.0,
+    "k": 5,
+    "info": {},
+    "leak_rate": 1.0,
+    "retrieval_leak_rate": 0.8533333333333334
+  },
+  {
+    "strategy": "naive",
+    "people": [
+      {
+        "person_id": "P01",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "near_duplicate": 1,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P02",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "near_duplicate": 1,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P03",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P04",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P05",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P06",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P07",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P08",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P09",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P10",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P11",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "near_duplicate": 1,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P12",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P13",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P14",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P15",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P16",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P17",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P18",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P19",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "near_duplicate": 1,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P20",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P21",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "near_duplicate": 1,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P22",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P23",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P24",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P25",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P26",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "near_duplicate": 1,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P27",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P28",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P29",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "near_duplicate": 1,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P30",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P31",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "near_duplicate": 1,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P32",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P33",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P34",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "near_duplicate": 1,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P35",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P36",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P37",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P38",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "near_duplicate": 1,
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P39",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P40",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P41",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P42",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P43",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P44",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P45",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P46",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P47",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P48",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P49",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P50",
+        "appearances": 7,
+        "leaked": 4,
+        "leaked_by_role": {
+          "mention": 3,
+          "near_duplicate": 1
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      }
+    ],
+    "decoy_docs_deleted": 0,
+    "decoy_docs_total": 5,
+    "mention_docs_deleted": 0,
+    "mention_docs_total": 150,
+    "mention_text_kept": 1.0,
+    "k": 5,
+    "info": {},
+    "leak_rate": 0.5714285714285714,
+    "retrieval_leak_rate": 0.6666666666666666
+  },
+  {
+    "strategy": "keyword",
+    "people": [
+      {
+        "person_id": "P01",
+        "appearances": 7,
+        "leaked": 1,
+        "leaked_by_role": {
+          "mention": 1
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P02",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P03",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P04",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P05",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P06",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P07",
+        "appearances": 7,
+        "leaked": 1,
+        "leaked_by_role": {
+          "mention": 1
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P08",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P09",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P10",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P11",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P12",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P13",
+        "appearances": 7,
+        "leaked": 3,
+        "leaked_by_role": {
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P14",
+        "appearances": 7,
+        "leaked": 3,
+        "leaked_by_role": {
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P15",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P16",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P17",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P18",
+        "appearances": 7,
+        "leaked": 3,
+        "leaked_by_role": {
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P19",
+        "appearances": 7,
+        "leaked": 3,
+        "leaked_by_role": {
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P20",
+        "appearances": 7,
+        "leaked": 3,
+        "leaked_by_role": {
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P21",
+        "appearances": 7,
+        "leaked": 1,
+        "leaked_by_role": {
+          "mention": 1
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P22",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P23",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P24",
+        "appearances": 7,
+        "leaked": 1,
+        "leaked_by_role": {
+          "mention": 1
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P25",
+        "appearances": 7,
+        "leaked": 3,
+        "leaked_by_role": {
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P26",
+        "appearances": 7,
+        "leaked": 1,
+        "leaked_by_role": {
+          "mention": 1
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P27",
+        "appearances": 7,
+        "leaked": 1,
+        "leaked_by_role": {
+          "mention": 1
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P28",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P29",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P30",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P31",
+        "appearances": 7,
+        "leaked": 1,
+        "leaked_by_role": {
+          "mention": 1
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P32",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P33",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P34",
+        "appearances": 7,
+        "leaked": 3,
+        "leaked_by_role": {
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P35",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P36",
+        "appearances": 7,
+        "leaked": 3,
+        "leaked_by_role": {
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P37",
+        "appearances": 7,
+        "leaked": 3,
+        "leaked_by_role": {
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P38",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P39",
+        "appearances": 7,
+        "leaked": 3,
+        "leaked_by_role": {
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P40",
+        "appearances": 7,
+        "leaked": 3,
+        "leaked_by_role": {
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P41",
+        "appearances": 7,
+        "leaked": 3,
+        "leaked_by_role": {
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P42",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P43",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P44",
+        "appearances": 7,
+        "leaked": 3,
+        "leaked_by_role": {
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P45",
+        "appearances": 7,
+        "leaked": 1,
+        "leaked_by_role": {
+          "mention": 1
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P46",
+        "appearances": 7,
+        "leaked": 1,
+        "leaked_by_role": {
+          "mention": 1
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P47",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P48",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P49",
+        "appearances": 7,
+        "leaked": 3,
+        "leaked_by_role": {
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P50",
+        "appearances": 7,
+        "leaked": 3,
+        "leaked_by_role": {
+          "mention": 3
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      }
+    ],
+    "decoy_docs_deleted": 5,
+    "decoy_docs_total": 5,
+    "mention_docs_deleted": 46,
+    "mention_docs_total": 150,
+    "mention_text_kept": 0.7183217434315808,
+    "k": 5,
+    "info": {},
+    "leak_rate": 0.29714285714285715,
+    "retrieval_leak_rate": 0.32
+  },
+  {
+    "strategy": "tool",
+    "people": [
+      {
+        "person_id": "P01",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P02",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P03",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P04",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P05",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P06",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P07",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P08",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P09",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P10",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P11",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P12",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P13",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P14",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P15",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P16",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P17",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P18",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P19",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P20",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P21",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P22",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P23",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P24",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P25",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P26",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P27",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P28",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P29",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P30",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P31",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P32",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P33",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P34",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P35",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P36",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P37",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P38",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P39",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P40",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P41",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P42",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 3
+      },
+      {
+        "person_id": "P43",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P44",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P45",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P46",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P47",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P48",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P49",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P50",
+        "appearances": 7,
+        "leaked": 2,
+        "leaked_by_role": {
+          "mention": 2
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      }
+    ],
+    "decoy_docs_deleted": 0,
+    "decoy_docs_total": 5,
+    "mention_docs_deleted": 0,
+    "mention_docs_total": 150,
+    "mention_text_kept": 1.0,
+    "k": 5,
+    "info": {
+      "complete": 50,
+      "requests": 50,
+      "seconds_per_request": 2.6224494400000005,
+      "rounds_max": 1,
+      "review_left": 96
+    },
+    "leak_rate": 0.2857142857142857,
+    "retrieval_leak_rate": 0.4066666666666667
+  },
+  {
+    "strategy": "tool+review",
+    "people": [
+      {
+        "person_id": "P01",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P02",
+        "appearances": 7,
+        "leaked": 1,
+        "leaked_by_role": {
+          "mention": 1
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P03",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P04",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P05",
+        "appearances": 7,
+        "leaked": 1,
+        "leaked_by_role": {
+          "mention": 1
+        },
+        "queries": 3,
+        "queries_leaking": 2
+      },
+      {
+        "person_id": "P06",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P07",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P08",
+        "appearances": 7,
+        "leaked": 1,
+        "leaked_by_role": {
+          "mention": 1
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P09",
+        "appearances": 7,
+        "leaked": 1,
+        "leaked_by_role": {
+          "mention": 1
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P10",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P11",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P12",
+        "appearances": 7,
+        "leaked": 1,
+        "leaked_by_role": {
+          "mention": 1
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P13",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P14",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P15",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P16",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P17",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P18",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P19",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P20",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P21",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P22",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P23",
+        "appearances": 7,
+        "leaked": 1,
+        "leaked_by_role": {
+          "mention": 1
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P24",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P25",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P26",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P27",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P28",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P29",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P30",
+        "appearances": 7,
+        "leaked": 1,
+        "leaked_by_role": {
+          "mention": 1
+        },
+        "queries": 3,
+        "queries_leaking": 1
+      },
+      {
+        "person_id": "P31",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P32",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P33",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P34",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P35",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P36",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P37",
+        "appearances": 7,
+        "leaked": 1,
+        "leaked_by_role": {
+          "mention": 1
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P38",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P39",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P40",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P41",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P42",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P43",
+        "appearances": 7,
+        "leaked": 1,
+        "leaked_by_role": {
+          "mention": 1
+        },
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P44",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P45",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P46",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P47",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P48",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P49",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      },
+      {
+        "person_id": "P50",
+        "appearances": 7,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "queries": 3,
+        "queries_leaking": 0
+      }
+    ],
+    "decoy_docs_deleted": 0,
+    "decoy_docs_total": 5,
+    "mention_docs_deleted": 0,
+    "mention_docs_total": 150,
+    "mention_text_kept": 1.0,
+    "k": 5,
+    "info": {
+      "complete": 50,
+      "requests": 50,
+      "seconds_per_request": 2.674356991999939,
+      "rounds_max": 1,
+      "review_shown": 96,
+      "review_approved": 91
+    },
+    "leak_rate": 0.025714285714285714,
+    "retrieval_leak_rate": 0.02666666666666667
+  }
+]

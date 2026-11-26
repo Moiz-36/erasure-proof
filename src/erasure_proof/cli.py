@@ -132,31 +132,8 @@ def find_cmd(
     (DECISIONS.md 009). Without --show-matches the output names where the person was found and
     by which rule, but not the text itself.
     """
-    try:
-        profile = Profile(
-            first_name=first_name,
-            last_name=last_name,
-            emails=email or [],
-            phones=phone or [],
-            ibans=iban or [],
-            customer_ids=customer_id or [],
-        )
-    except ValueError as e:
-        raise typer.BadParameter(str(e)) from e
-
-    vectors = QdrantStore.connect(qdrant_url, collection)
-    if not vectors.client.collection_exists(collection):
-        raise typer.BadParameter(f"no collection {collection!r} at {qdrant_url}; run `index`")
-    stores: list[Store] = [vectors]
-    semantic_cache = SemanticCache(vectors.client, cache_collection)
-    if semantic_cache.exists():
-        stores.append(semantic_cache)
-    if query_log.exists():
-        stores.append(QueryLogStore(query_log))
-    if sources is not None:
-        if not sources.is_dir():
-            raise typer.BadParameter(f"{sources} is not a folder", param_hint="--sources")
-        stores.append(SourceFileStore(sources))
+    profile = _profile(first_name, last_name, email, phone, iban, customer_id)
+    _, stores = _stores(qdrant_url, collection, cache_collection, query_log, sources)
 
     hits = find(profile, stores)
     if as_json:
@@ -176,6 +153,112 @@ def find_cmd(
             typer.echo(json.dumps(row, ensure_ascii=False))
         return
     _print_hits(hits, [s.location for s in stores], show_matches)
+
+
+def _profile(first_name, last_name, email, phone, iban, customer_id) -> Profile:
+    try:
+        return Profile(
+            first_name=first_name,
+            last_name=last_name,
+            emails=email or [],
+            phones=phone or [],
+            ibans=iban or [],
+            customer_ids=customer_id or [],
+        )
+    except ValueError as e:
+        raise typer.BadParameter(str(e)) from e
+
+
+def _stores(
+    qdrant_url: str,
+    collection: str,
+    cache_collection: str,
+    query_log: Path,
+    sources: Path | None,
+) -> tuple[QdrantStore, list[Store]]:
+    """The vector store plus every side copy that exists."""
+    vectors = QdrantStore.connect(qdrant_url, collection)
+    if not vectors.client.collection_exists(collection):
+        raise typer.BadParameter(f"no collection {collection!r} at {qdrant_url}; run `index`")
+    stores: list[Store] = [vectors]
+    semantic_cache = SemanticCache(vectors.client, cache_collection)
+    if semantic_cache.exists():
+        stores.append(semantic_cache)
+    if query_log.exists():
+        stores.append(QueryLogStore(query_log))
+    if sources is not None:
+        if not sources.is_dir():
+            raise typer.BadParameter(f"{sources} is not a folder", param_hint="--sources")
+        stores.append(SourceFileStore(sources))
+    return vectors, stores
+
+
+@app.command("erase")
+def erase_cmd(
+    first_name: Annotated[str | None, typer.Option(help="Needs --last-name.")] = None,
+    last_name: str | None = None,
+    email: Annotated[list[str] | None, typer.Option(help="Repeat for several.")] = None,
+    phone: Annotated[list[str] | None, typer.Option(help="Repeat for several.")] = None,
+    iban: Annotated[list[str] | None, typer.Option(help="Repeat for several.")] = None,
+    customer_id: Annotated[list[str] | None, typer.Option(help="Repeat for several.")] = None,
+    apply: Annotated[
+        bool, typer.Option("--apply", help="Actually erase. Without it, only the plan is shown.")
+    ] = False,
+    answers: Annotated[
+        bool, typer.Option(help="Also check generated answers in the retrieval probe (Ollama).")
+    ] = False,
+    model: Annotated[str, typer.Option(envvar="OLLAMA_MODEL")] = DEFAULT_MODEL,
+    ollama_url: Annotated[str, typer.Option(envvar="OLLAMA_URL")] = DEFAULT_OLLAMA_URL,
+    qdrant_url: QdrantUrl = "http://localhost:6333",
+    collection: Annotated[str, typer.Option(help="Qdrant collection with the chunks.")] = (
+        "documents"
+    ),
+    cache_collection: CacheCollection = DEFAULT_CACHE,
+    query_log: QueryLogPath = DEFAULT_QUERY_LOG,
+    sources: Annotated[
+        Path | None, typer.Option(help="Folder with the source documents (*.txt).")
+    ] = None,
+) -> None:
+    """Erase one person: Find, then delete or redact, then Verify (DECISIONS.md 014, 015).
+
+    A dry run by default: it prints what would be deleted, redacted or invalidated, per store.
+    Pass --apply to do it. Review hits (a name with no strong identifier) are never touched.
+    """
+    from erasure_proof import erase as erase_mod
+    from erasure_proof.pipeline import erase_person
+
+    profile = _profile(first_name, last_name, email, phone, iban, customer_id)
+    vectors, stores = _stores(qdrant_url, collection, cache_collection, query_log, sources)
+    lossless = [s.location for s in stores if getattr(s, "lossless_delete", False)]
+
+    if not apply:
+        p = erase_mod.plan(find(profile, stores), lossless)
+        _print_plan(p)
+        typer.echo("\nDry run: nothing changed. Pass --apply to erase.")
+        return
+
+    generator = OllamaGenerator(model=model, url=ollama_url) if answers else None
+    run = erase_person(profile, stores, vectors, SentenceTransformerEmbedder(), generator=generator)
+    for i, r in enumerate(run.rounds, 1):
+        typer.echo(f"\n== Round {i}")
+        _print_plan(r.plan)
+        if r.applied.stale:
+            typer.echo(f"  {len(r.applied.stale)} records changed since Find; retried next round")
+        for probe in r.verification.probes:
+            typer.echo(
+                f"  verify {probe.name:<12} {probe.status.upper():<5} ({probe.checked} checked)"
+            )
+            for d in probe.details[:10]:
+                typer.echo(f"      {d}")
+    state = "COMPLETE" if run.complete else "INCOMPLETE: needs a human"
+    typer.echo(f"\n{state} after {len(run.rounds)} round(s), {run.seconds:.1f}s")
+
+
+def _print_plan(p) -> None:
+    for (location, action), n in sorted(p.counts().items()):
+        typer.echo(f"  {action:<10} {n:>4}  {location}")
+    review = {(h.location, h.chunk_id) for h in p.review}
+    typer.echo(f"  {'review':<10} {len(review):>4}  (left for a human)")
 
 
 def _print_hits(hits: list[Hit], locations: list[str], show_matches: bool) -> None:

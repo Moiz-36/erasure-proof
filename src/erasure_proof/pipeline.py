@@ -1,0 +1,99 @@
+"""One erasure request, end to end: Find -> Erase -> Verify, repeated until Verify passes.
+
+If Verify still finds a high-confidence trace, the run goes back to Find and Erase (a redaction
+can uncover nothing new, but a record that changed in between, or a copy that was written
+meanwhile, can). After MAX_ROUNDS the run stops as incomplete, for a human to look at
+(DECISIONS.md 006, 015).
+
+The result holds what Phase 4's report needs: per round, the plan's counts, what was applied,
+and every probe's outcome. No personal data: hits stay in memory and are dropped here.
+"""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+
+from erasure_proof import erase
+from erasure_proof.embed import Embedder
+from erasure_proof.find import find
+from erasure_proof.profile import Profile
+from erasure_proof.stores.base import Store
+from erasure_proof.stores.qdrant import QdrantStore
+from erasure_proof.verify import Generator, Verification, verify
+
+MAX_ROUNDS = 3
+
+# A human looking at one review record: (location, chunk_id, doc_id) -> is this the person?
+Reviewer = Callable[[str, str, str], bool]
+
+
+@dataclass
+class Round:
+    plan: erase.Plan
+    applied: erase.Applied
+    verification: Verification
+
+
+@dataclass
+class Run:
+    rounds: list[Round] = field(default_factory=list)
+    seconds: float = 0.0
+
+    @property
+    def complete(self) -> bool:
+        return bool(self.rounds) and self.rounds[-1].verification.passed
+
+    @property
+    def review(self) -> list:
+        """Records left for a human: review hits of the last round's plan."""
+        return self.rounds[-1].plan.review if self.rounds else []
+
+
+def erase_person(
+    profile: Profile,
+    stores: Sequence[Store],
+    vectors: QdrantStore,
+    embedder: Embedder,
+    *,
+    generator: Generator | None = None,
+    reviewer: Reviewer | None = None,
+    max_rounds: int = MAX_ROUNDS,
+    k: int = 5,
+) -> Run:
+    """Erase one person. `vectors` is the store the RAG pipeline retrieves from (also in stores).
+
+    Without a reviewer, review records are left alone and listed in `Run.review`. With one,
+    each review record is shown to it once; approved records are erased like high ones.
+    """
+    t0 = time.perf_counter()
+    lossless = [s.location for s in stores if getattr(s, "lossless_delete", False)]
+    run = Run()
+    old_vectors: dict[str, list[float]] = {}
+    touched: set[str] = set()
+    approved: set[tuple[str, str]] = set()
+    seen: set[tuple[str, str]] = set()
+    for _ in range(max_rounds):
+        hits = find(profile, stores)
+        p = erase.plan(hits, lossless, approved)
+        if reviewer is not None:
+            records = {(h.location, h.chunk_id, h.doc_id) for h in p.review}
+            for location, chunk_id, doc_id in sorted(records):
+                if (location, chunk_id) not in seen:
+                    seen.add((location, chunk_id))
+                    if reviewer(location, chunk_id, doc_id):
+                        approved.add((location, chunk_id))
+            p = erase.plan(hits, lossless, approved)
+        # Keep the old vectors before they're gone: Verify probes with them. In memory only.
+        acted = [s.chunk_id for s in p.steps if s.location == vectors.location]
+        old_vectors |= vectors.get_vectors(acted)
+        touched |= set(acted)
+
+        applied = erase.apply(p, stores, embedder)
+        v = verify(profile, stores, vectors, embedder, old_vectors, touched, k, generator)
+        run.rounds.append(Round(p, applied, v))
+        if v.passed:
+            break
+    run.seconds = time.perf_counter() - t0
+    return run

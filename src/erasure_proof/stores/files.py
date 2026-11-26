@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 
+from erasure_proof.embed import Embedder
 from erasure_proof.records import Chunk
 
 
@@ -39,6 +40,10 @@ class SourceFileStore:
         for cid in chunk_ids:
             path = self._resolve(cid)
             path.unlink(missing_ok=True)
+
+    def replace_chunks(self, chunks: Sequence[Chunk], embedder: Embedder | None = None) -> None:
+        for c in chunks:
+            self._resolve(c.chunk_id).write_text(c.text, encoding="utf-8")
 
     def write(self, documents: Iterable[tuple[str, str]]) -> None:
         """Write (doc_id, text) pairs as `<doc_id>.txt`. Used by the benchmark and tests."""

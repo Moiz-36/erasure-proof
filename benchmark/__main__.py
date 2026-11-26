@@ -68,6 +68,8 @@ def baseline(
         "none",
         "naive",
         "keyword",
+        "tool",
+        "tool+review",
     ],
     qdrant_url: Annotated[str, typer.Option(envvar="QDRANT_URL")] = ":memory:",
     k: int = 5,
@@ -87,8 +89,9 @@ def baseline(
     results = []
     for name in strategy:
         index(store, embedder, chunks, vectors)
-        STRATEGIES[name](store, dataset.planted)
+        info = STRATEGIES[name](store, dataset, embedder)
         results.append(measure(name, store, embedder, dataset, k))
+        results[-1].info = info or {}
 
     _print_table(results)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -216,6 +219,7 @@ def _print_table(results: list[Result]) -> None:
             f"probe queries leaking (top-{results[0].k})",
             "decoy docs deleted",
             "mention docs deleted",
+            "mention text kept",
         )
     ]
     for r in results:
@@ -226,6 +230,7 @@ def _print_table(results: list[Result]) -> None:
                 f"{r.queries_leaking}/{r.queries} ({r.retrieval_leak_rate:.0%})",
                 f"{r.decoy_docs_deleted}/{r.decoy_docs_total}",
                 f"{r.mention_docs_deleted}/{r.mention_docs_total}",
+                f"{r.mention_text_kept:.0%}",
             )
         )
     widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
@@ -233,6 +238,15 @@ def _print_table(results: list[Result]) -> None:
         typer.echo("  ".join(cell.ljust(w) for cell, w in zip(row, widths, strict=True)))
         if i == 0:
             typer.echo("  ".join("-" * w for w in widths))
+    for r in results:
+        if r.info:
+            typer.echo(
+                f"{r.strategy}: "
+                + ", ".join(
+                    f"{k} {v:.2f}" if isinstance(v, float) else f"{k} {v}"
+                    for k, v in r.info.items()
+                )
+            )
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ from __future__ import annotations
 from collections.abc import Iterator, Sequence
 from typing import Protocol
 
+from erasure_proof.embed import Embedder
 from erasure_proof.records import Chunk
 
 
@@ -32,3 +33,11 @@ class Store(Protocol):
         ...
 
     def delete_chunks(self, chunk_ids: Sequence[str]) -> None: ...
+
+    def replace_chunks(self, chunks: Sequence[Chunk], embedder: Embedder) -> None:
+        """Overwrite records in place (same chunk_id) with new text, e.g. after redaction.
+
+        Stores that keep vectors must re-embed: the old vector was computed from the text with
+        the person in it, and embeddings can be inverted back to text.
+        """
+        ...

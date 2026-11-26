@@ -1,0 +1,149 @@
+"""Verify: attack your own system after Erase (DECISIONS.md 015, proposed).
+
+Three probes. Each returns "pass", "warn" or "fail". The run is complete only when no probe
+fails (the gate); warnings go to the human review list next to Find's review hits.
+
+  identifiers  Find again over every store. A high hit left anywhere is a fail. Review hits
+               are expected (they were never erased) and only counted.
+  similarity   the old vectors of every deleted or redacted chunk, used as queries. A result
+               this close (score >= SIMILARITY_THRESHOLD) that Erase didn't touch is a likely
+               copy Find missed: a warn, with its chunk ID. Redacted chunks coming back are
+               expected (same text minus the person) and ignored.
+  retrieval    the questions a user would ask ("What do we know about Fred Hernandez?", the
+               email alone). The top-k chunks, and the generated answer if a generator is given,
+               must not contain a strong identifier (fail) and should not contain a name form
+               (warn: could be a namesake).
+
+Honest limit: identifiers and retrieval use Find's matcher, so they share its blind spots. A
+surname-only mention Find skipped is skipped here too. The similarity probe and the
+benchmark's ground truth (006) are what catch that, not Verify's own matcher.
+
+Nothing here returns personal data: details are store locations, chunk IDs and rule names.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Literal, Protocol
+
+from erasure_proof.embed import Embedder
+from erasure_proof.find import find
+from erasure_proof.find.content import find_in_text
+from erasure_proof.profile import Profile
+from erasure_proof.records import Chunk
+from erasure_proof.stores.base import Store
+from erasure_proof.stores.qdrant import QdrantStore
+
+Status = Literal["pass", "warn", "fail"]
+SIMILARITY_THRESHOLD = 0.9
+
+
+class Generator(Protocol):
+    def answer(self, question: str, chunks: Sequence[Chunk]) -> str: ...
+
+
+@dataclass
+class Probe:
+    name: str
+    status: Status
+    checked: int  # how many things the probe looked at
+    details: list[str] = field(default_factory=list)  # locations and IDs, never text
+
+
+@dataclass
+class Verification:
+    probes: list[Probe]
+    review_hits: int  # Find's review hits still present (expected, waiting for a human)
+
+    @property
+    def passed(self) -> bool:
+        return all(p.status != "fail" for p in self.probes)
+
+
+def questions(profile: Profile) -> list[str]:
+    qs: list[str] = []
+    if profile.last_name:
+        full = " ".join(x for x in (profile.first_name, profile.last_name) if x)
+        qs += [full, f"What do we know about {full}?", f"Was wissen wir über {full}?"]
+    qs += profile.emails
+    return qs
+
+
+def _grade(text: str, profile: Profile) -> Status:
+    matches = find_in_text(text, profile)
+    if any(m.variant.strength == "strong" for m in matches):
+        return "fail"
+    return "warn" if matches else "pass"
+
+
+def _worst(statuses: Sequence[Status]) -> Status:
+    for s in ("fail", "warn"):
+        if s in statuses:
+            return s  # type: ignore[return-value]
+    return "pass"
+
+
+def probe_identifiers(profile: Profile, stores: Sequence[Store]) -> tuple[Probe, int]:
+    hits = find(profile, stores)
+    high = sorted({f"{h.location} {h.chunk_id}" for h in hits if h.confidence == "high"})
+    review = len({(h.location, h.chunk_id) for h in hits if h.confidence == "review"})
+    return Probe("identifiers", "fail" if high else "pass", len(stores), high), review
+
+
+def probe_similarity(
+    vectors: QdrantStore,
+    old_vectors: Mapping[str, Sequence[float]],
+    touched: set[str],
+    k: int = 5,
+    threshold: float = SIMILARITY_THRESHOLD,
+) -> Probe:
+    suspects: set[str] = set()
+    for vector in old_vectors.values():
+        for chunk, score in vectors.search(vector, k):
+            if score >= threshold and chunk.chunk_id not in touched:
+                suspects.add(f"{vectors.location} {chunk.chunk_id} (score {score:.2f})")
+    return Probe("similarity", "warn" if suspects else "pass", len(old_vectors), sorted(suspects))
+
+
+def probe_retrieval(
+    profile: Profile,
+    vectors: QdrantStore,
+    embedder: Embedder,
+    k: int = 5,
+    generator: Generator | None = None,
+) -> Probe:
+    qs = questions(profile)
+    statuses: list[Status] = []
+    details: list[str] = []
+    for q, vector in zip(qs, embedder.embed(qs), strict=True):
+        chunks = [c for c, _ in vectors.search(vector, k)]
+        for c in chunks:
+            s = _grade(c.text, profile)
+            statuses.append(s)
+            if s != "pass":
+                details.append(f"{s}: question {qs.index(q) + 1} retrieves {c.chunk_id}")
+        if generator is not None:
+            s = _grade(generator.answer(q, chunks), profile)
+            statuses.append(s)
+            if s != "pass":
+                details.append(f"{s}: answer to question {qs.index(q) + 1}")
+    return Probe("retrieval", _worst(statuses), len(qs), sorted(set(details)))
+
+
+def verify(
+    profile: Profile,
+    stores: Sequence[Store],
+    vectors: QdrantStore,
+    embedder: Embedder,
+    old_vectors: Mapping[str, Sequence[float]] | None = None,
+    touched: set[str] | None = None,
+    k: int = 5,
+    generator: Generator | None = None,
+) -> Verification:
+    ident, review = probe_identifiers(profile, stores)
+    probes = [ident]
+    if old_vectors:
+        probes.append(probe_similarity(vectors, old_vectors, touched or set(), k))
+    probes.append(probe_retrieval(profile, vectors, embedder, k, generator))
+    return Verification(probes, review)

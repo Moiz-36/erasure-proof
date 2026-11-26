@@ -6,6 +6,7 @@ that shares Find's blind spots would report a missed mention as clean. See DECIS
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from dataclasses import asdict, dataclass, field
 
@@ -26,6 +27,16 @@ def _leaks(appearance: Appearance, text: str | None) -> bool:
     return text is not None and any(s in text for s in appearance.surfaces)
 
 
+_PLACEHOLDER = re.compile(r"\[(?:NAME|EMAIL|PHONE|IBAN|ID)\]")
+
+
+def _useful(text: str, surfaces: list[str]) -> int:
+    """Characters of a document that aren't about the planted person (or a placeholder)."""
+    for s in sorted(surfaces, key=len, reverse=True):
+        text = text.replace(s, "")
+    return len("".join(_PLACEHOLDER.sub("", text).split()))
+
+
 @dataclass
 class PersonResult:
     person_id: str
@@ -44,7 +55,11 @@ class Result:
     decoy_docs_total: int = 0
     mention_docs_deleted: int = 0
     mention_docs_total: int = 0
+    # Collateral damage: share of the non-person text in mention documents still there.
+    # Deleting a meeting note to erase one mention loses all of it; redacting keeps almost all.
+    mention_text_kept: float = 1.0
     k: int = 5
+    info: dict = field(default_factory=dict)  # what the strategy reports about itself
 
     @property
     def appearances(self) -> int:
@@ -111,4 +126,12 @@ def measure(
     result.decoy_docs_deleted = len(decoy_docs - remaining.keys())
     result.mention_docs_total = len(mention_docs)
     result.mention_docs_deleted = len(mention_docs - remaining.keys())
+
+    original = {d.doc_id: d.text for d in dataset.documents}
+    surfaces: dict[str, list[str]] = {}
+    for a in dataset.appearances:
+        surfaces.setdefault(a.doc_id, []).extend(a.surfaces)
+    before = sum(_useful(original[d], surfaces[d]) for d in mention_docs)
+    after = sum(_useful(remaining[d], surfaces[d]) for d in mention_docs if d in remaining)
+    result.mention_text_kept = min(after / before, 1.0) if before else 1.0
     return result

@@ -17,6 +17,7 @@ from collections.abc import Iterator, Sequence
 
 from qdrant_client import QdrantClient
 
+from erasure_proof.embed import Embedder
 from erasure_proof.records import DERIVED_FROM, Chunk
 from erasure_proof.stores.qdrant import QdrantStore
 
@@ -92,3 +93,9 @@ class SemanticCache:
 
     def delete_chunks(self, chunk_ids: Sequence[str]) -> None:
         self._points.delete_chunks(chunk_ids)
+
+    def replace_chunks(self, chunks: Sequence[Chunk], embedder: Embedder) -> None:
+        # The cache vector is the embedded question, so re-embed the (redacted) question only.
+        if chunks:
+            vectors = embedder.embed([split_entry(c.text)[0] for c in chunks])
+            self._points.upsert(chunks, vectors)
