@@ -47,6 +47,21 @@ class OllamaGenerator:
         self.url = url.rstrip("/")
         self.timeout = timeout
 
+    def check(self) -> None:
+        """Raise RuntimeError unless Ollama is reachable and has the model. Cheap: no generation.
+
+        Called before anything destructive, so a missing Ollama can't fail a run halfway.
+        """
+        try:
+            with urllib.request.urlopen(f"{self.url}/api/tags", timeout=10) as response:
+                names = {m["name"] for m in json.loads(response.read()).get("models", [])}
+        except urllib.error.URLError as e:
+            raise RuntimeError(f"Could not reach Ollama at {self.url} ({e.reason}).") from e
+        if self.model not in names and f"{self.model}:latest" not in names:
+            raise RuntimeError(
+                f"Ollama has no model {self.model!r}; run `ollama pull {self.model}`."
+            )
+
     def answer(self, question: str, context: Sequence[Chunk]) -> str:
         body = {
             "model": self.model,

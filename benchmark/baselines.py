@@ -56,8 +56,8 @@ def _tool(store: QdrantStore, dataset: Dataset, embedder: Embedder, review: bool
     info = {
         "complete": sum(r.complete for r in runs),
         "requests": len(runs),
-        "seconds_per_request": mean(r.seconds for r in runs),
-        "rounds_max": max(len(r.rounds) for r in runs),
+        "seconds_per_request": mean(r.seconds for r in runs) if runs else 0.0,
+        "rounds_max": max((len(r.rounds) for r in runs), default=0),
     }
     if review:
         info |= {"review_shown": shown, "review_approved": approved}

@@ -201,3 +201,76 @@ def test_erase_cli_dry_run_changes_nothing(monkeypatch, dataset, embedder, tmp_p
 
 def test_request_profile_round_trip(dataset):
     assert request_profile(dataset.planted[0]).customer_ids == [dataset.planted[0].person_id]
+
+
+# ---- regressions from code review (2026-11-26) ----
+
+
+def test_owned_document_source_file_goes_even_without_a_hit(embedder, tmp_path):
+    from erasure_proof.stores.files import SourceFileStore
+
+    docs = _qdrant(embedder, [Chunk("d1#0", "d1", "P01", OWNED)])
+    files = SourceFileStore(tmp_path / "src")
+    files.write([("d1", "Why was I charged twice? - H."), ("d2", "Unrelated.")])
+    run = erase_person(FRED, [docs, files], docs, embedder)
+    assert run.complete
+    assert [c.doc_id for c in files.iter_chunks()] == ["d2"]
+
+
+def test_same_file_name_in_two_folders_is_not_one_document(tmp_path):
+    from erasure_proof.stores.files import SourceFileStore
+
+    root = tmp_path / "src"
+    (root / "tickets").mkdir(parents=True)
+    (root / "archive").mkdir()
+    (root / "tickets" / "d1.txt").write_text(OWNED, encoding="utf-8")
+    (root / "archive" / "d1.txt").write_text(NAME_ONLY, encoding="utf-8")
+    files = SourceFileStore(root)
+    owner = store_with(Chunk("d1#0", "tickets/d1", "P01", OWNED))
+    p = erase.plan(find(FRED, [owner, files]))
+    p = erase.extend_to_documents(p, [owner, files])
+    acted = {(s.location, s.chunk_id) for s in p.steps}
+    assert (files.location, "archive/d1.txt") not in acted  # the namesake's note stays
+
+
+def test_source_file_redaction_keeps_line_endings(tmp_path, embedder):
+    from erasure_proof.stores.files import SourceFileStore
+
+    root = tmp_path / "src"
+    root.mkdir()
+    (root / "d2.txt").write_bytes(MENTION.replace(". ", ".\n").encode())
+    files = SourceFileStore(root)
+    erase.apply(erase.plan(find(FRED, [files])), [files], embedder)
+    assert b"\r" not in (root / "d2.txt").read_bytes()
+
+
+def test_answer_repeating_the_question_is_not_a_leak(embedder):
+    class Echo:
+        def answer(self, question, chunks):
+            return f"I have no information about {question}."
+
+    s = _qdrant(embedder, [Chunk("d4#0", "d4", "E01", "Release notes.")])
+    v = verify(FRED, [s], s, embedder, generator=Echo())
+    retrieval = next(p for p in v.probes if p.name == "retrieval")
+    assert retrieval.status != "fail"
+
+
+def test_phone_only_request_is_still_probed(embedder):
+    from erasure_proof.profile import Profile
+    from erasure_proof.verify import questions
+
+    assert questions(Profile(phones=["+49 151 2215279"])) == ["+49 151 2215279"]
+
+
+def test_erase_cli_checks_ollama_before_deleting(monkeypatch, dataset, embedder):
+    s = QdrantStore.connect(":memory:", collection="documents")
+    index(s, embedder, to_chunks([asdict(d) for d in dataset.documents]))
+    monkeypatch.setattr(cli.QdrantStore, "connect", classmethod(lambda cls, url, c: s))
+    before = s.count()
+    p = dataset.planted[0]
+    result = CliRunner().invoke(
+        cli.app,
+        ["erase", "--email", p.email, "--apply", "--answers", "--ollama-url", "http://127.0.0.1:9"],
+    )
+    assert result.exit_code != 0 and "Ollama" in result.output
+    assert s.count() == before

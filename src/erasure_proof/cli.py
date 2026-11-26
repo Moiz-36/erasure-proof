@@ -232,12 +232,18 @@ def erase_cmd(
     lossless = [s.location for s in stores if getattr(s, "lossless_delete", False)]
 
     if not apply:
-        p = erase_mod.plan(find(profile, stores), lossless)
+        p = erase_mod.extend_to_documents(erase_mod.plan(find(profile, stores), lossless), stores)
         _print_plan(p)
         typer.echo("\nDry run: nothing changed. Pass --apply to erase.")
         return
 
-    generator = OllamaGenerator(model=model, url=ollama_url) if answers else None
+    generator = None
+    if answers:
+        generator = OllamaGenerator(model=model, url=ollama_url)
+        try:
+            generator.check()  # before anything is deleted
+        except RuntimeError as e:
+            raise typer.BadParameter(str(e), param_hint="--ollama-url") from e
     run = erase_person(profile, stores, vectors, SentenceTransformerEmbedder(), generator=generator)
     for i, r in enumerate(run.rounds, 1):
         typer.echo(f"\n== Round {i}")

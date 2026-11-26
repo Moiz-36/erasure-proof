@@ -5,8 +5,9 @@ disk: the next re-index brings them straight back. So the source folder is a sto
 other, and Find scans it.
 
 One file is one record. `chunk_id` is the path relative to the root ("tickets/doc-0001.txt"),
-`doc_id` is the file name without its extension, so a file and the chunks indexed from it share
-a doc_id. Raw files carry no owner tag, so only the content match can find a person here.
+`doc_id` is the same path without its extension ("tickets/doc-0001"), so a file and the
+chunks indexed from it share a doc_id when ingestion uses the same convention, and two files with
+the same name in different folders never do. Raw files carry no owner tag, so only the content match can find a person here.
 """
 
 from __future__ import annotations
@@ -16,6 +17,13 @@ from pathlib import Path
 
 from erasure_proof.embed import Embedder
 from erasure_proof.records import Chunk
+
+
+def _read(path: Path) -> str:
+    # newline="": keep CRLF/LF exactly as on disk, so a redaction changes only the redacted
+    # spans and the spans line up with the file.
+    with path.open(encoding="utf-8", newline="") as f:
+        return f.read()
 
 
 class SourceFileStore:
@@ -31,9 +39,9 @@ class SourceFileStore:
         for path in sorted(self.root.rglob(self.pattern)):
             yield Chunk(
                 chunk_id=path.relative_to(self.root).as_posix(),
-                doc_id=path.stem,
+                doc_id=path.relative_to(self.root).with_suffix("").as_posix(),
                 owner_id=None,
-                text=path.read_text(encoding="utf-8"),
+                text=_read(path),
             )
 
     def delete_chunks(self, chunk_ids: Sequence[str]) -> None:
@@ -43,7 +51,8 @@ class SourceFileStore:
 
     def replace_chunks(self, chunks: Sequence[Chunk], embedder: Embedder | None = None) -> None:
         for c in chunks:
-            self._resolve(c.chunk_id).write_text(c.text, encoding="utf-8")
+            with self._resolve(c.chunk_id).open("w", encoding="utf-8", newline="") as f:
+                f.write(c.text)
 
     def write(self, documents: Iterable[tuple[str, str]]) -> None:
         """Write (doc_id, text) pairs as `<doc_id>.txt`. Used by the benchmark and tests."""

@@ -85,6 +85,7 @@ def erase_person(
                     if reviewer(location, chunk_id, doc_id):
                         approved.add((location, chunk_id))
             p = erase.plan(hits, lossless, approved)
+        p = erase.extend_to_documents(p, stores)
         # Keep the old vectors before they're gone: Verify probes with them. In memory only.
         acted = [s.chunk_id for s in p.steps if s.location == vectors.location]
         old_vectors |= vectors.get_vectors(acted)

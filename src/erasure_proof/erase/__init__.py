@@ -109,6 +109,26 @@ def plan(
     return out
 
 
+def extend_to_documents(p: Plan, stores: Sequence[Store]) -> Plan:
+    """Add a delete step for every record of an owned document that has no step yet.
+
+    `plan()` only sees records that were hit. A source file of an owned ticket that names the
+    person only by surname, or not at all, has no hit, and would survive the delete and come
+    back at the next re-index. Owner tag = the whole document goes, wherever it is stored.
+    """
+    owned = {s.doc_id for s in p.steps if s.reason == "person owns the document"}
+    if not owned:
+        return p
+    planned = {(s.location, s.chunk_id) for s in p.steps}
+    for store in stores:
+        for chunk in store.iter_chunks():
+            key = (store.location, chunk.chunk_id)
+            if chunk.doc_id in owned and key not in planned:
+                p.steps.append(Step(*key, chunk.doc_id, "delete", "person owns the document", ()))
+                p.review = [h for h in p.review if (h.location, h.chunk_id) != key]
+    return p
+
+
 def redact(text: str, hits: Sequence[Hit]) -> str | None:
     """Replace every hit's span with its placeholder. None if a span no longer fits the text."""
     spans = sorted({(h.span, h.kind, h.matched_text) for h in hits if h.span}, reverse=True)

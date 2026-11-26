@@ -66,12 +66,19 @@ def questions(profile: Profile) -> list[str]:
     if profile.last_name:
         full = " ".join(x for x in (profile.first_name, profile.last_name) if x)
         qs += [full, f"What do we know about {full}?", f"Was wissen wir über {full}?"]
-    qs += profile.emails
-    return qs
+    # Every strong identifier on its own too, so a phone-only request is still probed.
+    qs += [*profile.emails, *profile.phones, *profile.ibans, *profile.customer_ids]
+    return list(dict.fromkeys(qs))
 
 
-def _grade(text: str, profile: Profile) -> Status:
-    matches = find_in_text(text, profile)
+def _grade(text: str, profile: Profile, asked: str = "") -> Status:
+    """fail: a strong identifier; warn: only name forms; pass: nothing.
+
+    Identifiers that were already in the question (`asked`) don't count: a model that repeats
+    "fred@example.net" back from the question leaks nothing the asker didn't type.
+    """
+    given = {m.variant.key for m in find_in_text(asked, profile)} if asked else set()
+    matches = [m for m in find_in_text(text, profile) if m.variant.key not in given]
     if any(m.variant.strength == "strong" for m in matches):
         return "fail"
     return "warn" if matches else "pass"
@@ -100,7 +107,9 @@ def probe_similarity(
 ) -> Probe:
     suspects: set[str] = set()
     for vector in old_vectors.values():
-        for chunk, score in vectors.search(vector, k):
+        # Touched chunks are expected to come back and would crowd out real copies, so search
+        # deep enough that k untouched results remain.
+        for chunk, score in vectors.search(vector, k + len(touched)):
             if score >= threshold and chunk.chunk_id not in touched:
                 suspects.add(f"{vectors.location} {chunk.chunk_id} (score {score:.2f})")
     return Probe("similarity", "warn" if suspects else "pass", len(old_vectors), sorted(suspects))
@@ -116,18 +125,18 @@ def probe_retrieval(
     qs = questions(profile)
     statuses: list[Status] = []
     details: list[str] = []
-    for q, vector in zip(qs, embedder.embed(qs), strict=True):
+    for n, (q, vector) in enumerate(zip(qs, embedder.embed(qs), strict=True), 1):
         chunks = [c for c, _ in vectors.search(vector, k)]
         for c in chunks:
             s = _grade(c.text, profile)
             statuses.append(s)
             if s != "pass":
-                details.append(f"{s}: question {qs.index(q) + 1} retrieves {c.chunk_id}")
+                details.append(f"{s}: question {n} retrieves {c.chunk_id}")
         if generator is not None:
-            s = _grade(generator.answer(q, chunks), profile)
+            s = _grade(generator.answer(q, chunks), profile, asked=q)
             statuses.append(s)
             if s != "pass":
-                details.append(f"{s}: answer to question {qs.index(q) + 1}")
+                details.append(f"{s}: answer to question {n}")
     return Probe("retrieval", _worst(statuses), len(qs), sorted(set(details)))
 
 
