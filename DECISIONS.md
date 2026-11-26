@@ -496,7 +496,8 @@ request and slow for a batch.
 
 ## 014 — Erase: delete what the person owns, redact what only mentions them
 
-**Status:** Proposed (2026-11-26). Built in `src/erasure_proof/erase/` and
+**Status:** Decided (2026-11-26). 1: ask a human, keep the redacted copy by default (to build).
+2 and 3: accepted as recommended. Built in `src/erasure_proof/erase/` and
 `src/erasure_proof/pipeline.py`.
 
 **The rule, one action per record, in this order:**
@@ -537,15 +538,19 @@ the (perfect) reviewer approved 91 and rejected the 5 namesakes.
 - "Mention text kept: 100%" is partly by construction: it measures the text that isn't the
   person, and redaction only removes the person. Keyword's 72% is the real comparison.
 
-**Your choices:**
-1. **Delete when the person owns the document, redact otherwise** (built). *Alternative:* also
+**Choices (decided 2026-11-26):**
+1. **Decided: ask, and keep if nobody decides.** A near-copy of the person's own document (a
+   forwarded ticket) is redacted automatically, *and* goes on the review list with the question
+   "delete the whole document?". If a human says yes, it's deleted; if nobody answers, the
+   redacted copy is kept. *Was proposed:* redact with no question. **Delete when the person owns
+   the document, redact otherwise** stays the base rule. *Alternative:* also
    delete near-duplicates (a forwarded copy of their ticket). Redacting a forward leaves the
    complaint text ("charged twice for the March invoice") with no identifier. That's probably not
    personal data any more, but a lawyer could disagree.
-2. **Typed placeholders** (built): the reader sees that an email was there. *Alternatives:*
+2. **Decided: typed placeholders** (built): the reader sees that an email was there. *Alternatives:*
    one `[REDACTED]` for everything (reveals less), or a stable pseudonym ("Customer A") so a
    document with two people still reads.
-3. **How the benchmark shows review** (built): both rows, "tool on its own" and "tool + review"
+3. **Decided: both rows** (built): both rows, "tool on its own" and "tool + review"
    with a *perfect* reviewer taken from the ground truth. A real reviewer makes mistakes, so the
    3% is a best case. Say that next to the number.
 
