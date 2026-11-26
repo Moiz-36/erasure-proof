@@ -233,6 +233,8 @@ def erase_cmd(
 
     if not apply:
         p = erase_mod.extend_to_documents(erase_mod.plan(find(profile, stores), lossless), stores)
+        ids = [s.chunk_id for s in p.steps if s.location == vectors.location]
+        p = erase_mod.ask_near_copies(p, vectors.location, vectors.get_vectors(ids))
         _print_plan(p)
         typer.echo("\nDry run: nothing changed. Pass --apply to erase.")
         return
@@ -265,6 +267,11 @@ def _print_plan(p) -> None:
         typer.echo(f"  {action:<10} {n:>4}  {location}")
     review = {(h.location, h.chunk_id) for h in p.review}
     typer.echo(f"  {'review':<10} {len(review):>4}  (left for a human)")
+    for q in p.questions:
+        typer.echo(
+            f"  ask        {q.location} {q.chunk_id}: near-copy of {q.copy_of} "
+            f"(score {q.score:.2f}). Redacted; delete the whole document? Kept unless you do."
+        )
 
 
 def _print_hits(hits: list[Hit], locations: list[str], show_matches: bool) -> None:

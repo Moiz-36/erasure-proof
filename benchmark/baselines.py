@@ -38,9 +38,10 @@ def keyword(store: QdrantStore, dataset: Dataset, embedder: Embedder) -> None:
 
 
 def _tool(store: QdrantStore, dataset: Dataset, embedder: Embedder, review: bool) -> dict:
-    runs, shown, approved = [], 0, 0
+    runs, shown, approved, asked, asked_copies = [], 0, 0, 0, 0
+    role = {(a.doc_id, a.person_id): a.role for a in dataset.appearances}
     for p in dataset.planted:
-        reviewer = None
+        reviewer = ask_delete = None
         if review:
             # A perfect human: approves a review record exactly when the ground truth says it
             # is this person. Real reviewers make mistakes, so this is a best case.
@@ -52,7 +53,19 @@ def _tool(store: QdrantStore, dataset: Dataset, embedder: Embedder, review: bool
                 approved += doc_id in mine
                 return doc_id in mine
 
-        runs.append(erase_person(request_profile(p), [store], store, embedder, reviewer=reviewer))
+            # Asked "delete the whole document?" for a near-copy: yes exactly when the ground
+            # truth says it's a copy of the person's document (a forward), never for a note.
+            def ask_delete(q, pid=p.person_id):
+                nonlocal asked, asked_copies
+                asked += 1
+                is_copy = role.get((q.doc_id, pid)) == "near_duplicate"
+                asked_copies += is_copy
+                return is_copy
+
+        r = erase_person(
+            request_profile(p), [store], store, embedder, reviewer=reviewer, ask_delete=ask_delete
+        )
+        runs.append(r)
     info = {
         "complete": sum(r.complete for r in runs),
         "requests": len(runs),
@@ -60,9 +73,15 @@ def _tool(store: QdrantStore, dataset: Dataset, embedder: Embedder, review: bool
         "rounds_max": max((len(r.rounds) for r in runs), default=0),
     }
     if review:
-        info |= {"review_shown": shown, "review_approved": approved}
+        info |= {
+            "review_shown": shown,
+            "review_approved": approved,
+            "near_copies_asked": asked,
+            "of_which_forwards": asked_copies,
+        }
     else:
         info["review_left"] = sum(len({(h.location, h.chunk_id) for h in r.review}) for r in runs)
+        info["near_copies_kept"] = sum(len(r.open_questions) for r in runs)
     return info
 
 

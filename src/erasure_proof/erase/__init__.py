@@ -15,12 +15,17 @@ One action per record (DECISIONS.md 014, proposed), decided in this order:
               is overwritten. The rest of the document stays useful.
 
 `plan()` is pure: it only looks at hits, so a dry run shows exactly what `apply()` would do.
+
+Near-copies (DECISIONS.md 014.1, decided): a redacted record whose old vector is almost the same
+as a document the person owns (a forwarded ticket) is still redacted, *and* gets the question
+"delete the whole document?". A human answers it; if nobody does, the redacted copy is kept.
+`ask_near_copies()` finds them, from the vectors only, never from the text.
 """
 
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
@@ -51,10 +56,25 @@ class Step:
     hits: tuple[Hit, ...]
 
 
+NEAR_COPY_THRESHOLD = 0.9
+
+
+@dataclass(frozen=True)
+class Question:
+    """Delete this redacted record entirely? Asked of a human; the default is no (keep it)."""
+
+    location: str
+    chunk_id: str
+    doc_id: str
+    copy_of: str  # chunk_id of the owned document it is nearly the same as
+    score: float
+
+
 @dataclass
 class Plan:
     steps: list[Step] = field(default_factory=list)
     review: list[Hit] = field(default_factory=list)  # records left alone for a human
+    questions: list[Question] = field(default_factory=list)  # "delete the whole document?"
 
     def counts(self) -> Counter:
         return Counter((s.location, s.action) for s in self.steps)
@@ -126,6 +146,33 @@ def extend_to_documents(p: Plan, stores: Sequence[Store]) -> Plan:
             if chunk.doc_id in owned and key not in planned:
                 p.steps.append(Step(*key, chunk.doc_id, "delete", "person owns the document", ()))
                 p.review = [h for h in p.review if (h.location, h.chunk_id) != key]
+    return p
+
+
+def _cosine(a: Sequence[float], b: Sequence[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b, strict=True))
+    norm = (sum(x * x for x in a) * sum(y * y for y in b)) ** 0.5
+    return dot / norm if norm else 0.0
+
+
+def ask_near_copies(
+    p: Plan,
+    location: str,
+    old_vectors: Mapping[str, Sequence[float]],
+    threshold: float = NEAR_COPY_THRESHOLD,
+) -> Plan:
+    """Add a question for every redact step in `location` that is a near-copy of an owned doc."""
+    owned = [s.chunk_id for s in p.steps if s.location == location and s.action == "delete"]
+    owned = [c for c in owned if c in old_vectors]
+    asked = {(q.location, q.chunk_id) for q in p.questions}
+    for s in p.steps:
+        if s.location != location or s.action != "redact" or s.chunk_id not in old_vectors:
+            continue
+        if (s.location, s.chunk_id) in asked or not owned:
+            continue
+        score, copy_of = max((_cosine(old_vectors[s.chunk_id], old_vectors[o]), o) for o in owned)
+        if score >= threshold:
+            p.questions.append(Question(s.location, s.chunk_id, s.doc_id, copy_of, score))
     return p
 
 

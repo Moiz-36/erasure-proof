@@ -108,8 +108,8 @@ def test_query_log_redaction(tmp_path, embedder):
 # ---- Qdrant: re-embed, verify, pipeline ----
 
 
-def _qdrant(embedder, chunks):
-    s = QdrantStore.connect(":memory:", collection="t")
+def _qdrant(embedder, chunks, collection="t"):
+    s = QdrantStore.connect(":memory:", collection=collection)
     index(s, embedder, chunks)
     return s
 
@@ -274,3 +274,48 @@ def test_erase_cli_checks_ollama_before_deleting(monkeypatch, dataset, embedder)
     )
     assert result.exit_code != 0 and "Ollama" in result.output
     assert s.count() == before
+
+
+# ---- near-copies (014.1): redact, ask "delete the whole document?", keep by default ----
+
+FORWARD = "Fwd:\n" + OWNED
+
+
+def _with_forward(embedder, collection="t"):
+    return _qdrant(
+        embedder,
+        [
+            Chunk("d1#0", "d1", "P01", OWNED),
+            Chunk("f1#0", "f1", "E01", FORWARD),
+            Chunk("d2#0", "d2", "E01", MENTION),
+        ],
+        collection,
+    )
+
+
+def test_forward_is_redacted_and_kept_when_nobody_answers(embedder):
+    s = _with_forward(embedder)
+    run = erase_person(FRED, [s], s, embedder)
+    assert [q.chunk_id for q in run.open_questions] == ["f1#0"]  # the meeting note isn't asked
+    left = {c.chunk_id: c.text for c in s.iter_chunks()}
+    assert "f1#0" in left and "fred" not in left["f1#0"].lower()
+
+
+def test_forward_is_deleted_when_the_human_says_yes(embedder):
+    s = _with_forward(embedder)
+    asked = []
+    run = erase_person(FRED, [s], s, embedder, ask_delete=lambda q: asked.append(q) or True)
+    assert [q.chunk_id for q in asked] == ["f1#0"]
+    assert {c.chunk_id for c in s.iter_chunks()} == {"d2#0"}
+    assert run.open_questions == [] and run.complete
+
+
+def test_dry_run_shows_the_question(monkeypatch, embedder):
+    s = _with_forward(embedder, "documents")
+    monkeypatch.setattr(cli.QdrantStore, "connect", classmethod(lambda cls, url, c: s))
+    out = (
+        CliRunner()
+        .invoke(cli.app, ["erase", "--email", "fred.hernandez@example.net", "--customer-id", "P01"])
+        .output
+    )
+    assert "ask" in out and "f1#0" in out and "delete the whole document?" in out

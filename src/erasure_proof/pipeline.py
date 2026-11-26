@@ -27,6 +27,8 @@ MAX_ROUNDS = 3
 
 # A human looking at one review record: (location, chunk_id, doc_id) -> is this the person?
 Reviewer = Callable[[str, str, str], bool]
+# A human asked about a redacted near-copy (014.1): delete the whole document? Default: no.
+DeleteAsker = Callable[[erase.Question], bool]
 
 
 @dataclass
@@ -46,6 +48,13 @@ class Run:
         return bool(self.rounds) and self.rounds[-1].verification.passed
 
     @property
+    def open_questions(self) -> list[erase.Question]:
+        """Near-copies nobody decided on: kept, redacted, still waiting for an answer."""
+        return [q for r in self.rounds for q in r.plan.questions if q not in self.answered]
+
+    answered: set = field(default_factory=set)  # questions answered yes or no
+
+    @property
     def review(self) -> list:
         """Records left for a human: review hits of the last round's plan."""
         return self.rounds[-1].plan.review if self.rounds else []
@@ -59,6 +68,7 @@ def erase_person(
     *,
     generator: Generator | None = None,
     reviewer: Reviewer | None = None,
+    ask_delete: DeleteAsker | None = None,
     max_rounds: int = MAX_ROUNDS,
     k: int = 5,
 ) -> Run:
@@ -66,6 +76,9 @@ def erase_person(
 
     Without a reviewer, review records are left alone and listed in `Run.review`. With one,
     each review record is shown to it once; approved records are erased like high ones.
+
+    Near-copies of an owned document are redacted and listed in `Run.open_questions`. With
+    `ask_delete`, each is asked once; a yes deletes the whole record.
     """
     t0 = time.perf_counter()
     lossless = [s.location for s in stores if getattr(s, "lossless_delete", False)]
@@ -90,8 +103,17 @@ def erase_person(
         acted = [s.chunk_id for s in p.steps if s.location == vectors.location]
         old_vectors |= vectors.get_vectors(acted)
         touched |= set(acted)
+        p = erase.ask_near_copies(p, vectors.location, old_vectors)
 
         applied = erase.apply(p, stores, embedder)
+        if ask_delete is not None:
+            yes = []
+            for q in p.questions:
+                run.answered.add(q)
+                if ask_delete(q):
+                    yes.append(q.chunk_id)
+            vectors.delete_chunks(yes)
+            applied.deleted += [(vectors.location, c) for c in yes]
         v = verify(profile, stores, vectors, embedder, old_vectors, touched, k, generator)
         run.rounds.append(Round(p, applied, v))
         if v.passed:

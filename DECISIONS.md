@@ -496,8 +496,9 @@ request and slow for a batch.
 
 ## 014 — Erase: delete what the person owns, redact what only mentions them
 
-**Status:** Decided (2026-11-26). 1: ask a human, keep the redacted copy by default (to build).
-2 and 3: accepted as recommended. Built in `src/erasure_proof/erase/` and
+**Status:** Decided (2026-11-26). 1: ask a human, keep the redacted copy by default (built,
+see 014.1). 2 and 3: accepted as recommended. 014.2 (the near-copy threshold) is Proposed.
+Built in `src/erasure_proof/erase/` and
 `src/erasure_proof/pipeline.py`.
 
 **The rule, one action per record, in this order:**
@@ -553,6 +554,40 @@ the (perfect) reviewer approved 91 and rejected the 5 namesakes.
 3. **Decided: both rows** (built): both rows, "tool on its own" and "tool + review"
    with a *perfect* reviewer taken from the ground truth. A real reviewer makes mistakes, so the
    3% is a best case. Say that next to the number.
+
+### 014.1 — How the near-copy question is built
+
+`erase.ask_near_copies()` runs after `plan()`. For every **redact** step in Qdrant it compares the
+record's *old* vector (from before redaction) with the old vectors of the records being
+**deleted** because the person owns them. Cosine ≥ `NEAR_COPY_THRESHOLD` (0.9) → a `Question`
+("near-copy of d1#0, score 0.95. Redacted; delete the whole document?"). It works from vectors
+only, never the text, so it doesn't need to know what a forward looks like.
+
+- Dry run (`erasure-proof erase`) prints each question as an `ask` line.
+- `erase_person(..., ask_delete=fn)`: each question is asked once; yes → the record is deleted.
+  Without `ask_delete`, questions stay in `Run.open_questions` and the redacted copy is kept.
+- Benchmark: `tool+review` answers from the ground truth (yes only for a real forward).
+
+**Numbers (2,000 docs):** 49 questions, all 49 real forwards (no meeting note was ever asked
+about). 1 of the 50 forwards was not asked: it scored 0.893. Leak numbers didn't change, because
+redaction had already removed the person from those copies; the question is about the leftover
+complaint text, which the benchmark doesn't count as a leak.
+
+### 014.2 — Near-copy threshold (Proposed)
+
+Max cosine to the person's own documents, measured on the 2,000-doc set (old vectors):
+
+| Record | Count | Min | Median | Max |
+|---|---|---|---|---|
+| Forwarded copy | 50 | 0.893 | 0.955 | 0.976 |
+| Meeting-note mention | 150 | 0.338 | 0.532 | 0.717 |
+
+*Recommendation:* lower it to **0.8**. That catches all 50 forwards and still leaves a 0.08 gap
+above the highest mention. A wrong "yes" costs nothing by itself, because a human still has to
+answer it. *Alternative:* keep 0.9 (49/50, so the one missed forward is kept redacted, which is
+the safe default anyway). *Caveat to say in an interview:* the gap is this large because the
+synthetic forwards are near-verbatim copies. A real forward with a long reply on top would score
+lower. The threshold is a constant, so it's easy to tune on real data.
 
 ---
 
