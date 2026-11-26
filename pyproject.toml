@@ -30,8 +30,18 @@ testpaths = ["tests"]
 line-length = 100
 target-version = "py312"
 
+[tool.uv.sources]
+en-core-web-md = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_md-3.8.0/en_core_web_md-3.8.0-py3-none-any.whl" }
+de-core-news-md = { url = "https://github.com/explosion/spacy-models/releases/download/de_core_news_md-3.8.0/de_core_news_md-3.8.0-py3-none-any.whl" }
+
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
+]
+ner = [
+    "de-core-news-md",
+    "en-core-web-md",
+    "presidio-analyzer>=2.2.366",
+    "spacy>=3.8.18",
 ]

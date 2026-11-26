@@ -1,8 +1,9 @@
-"""Benchmark commands: `python -m benchmark generate | baseline | find`."""
+"""Benchmark commands: `python -m benchmark generate | baseline | find | ner`."""
 
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated
@@ -131,6 +132,44 @@ def _print_find(r: FindResult) -> None:
                 f"  {p.person_id}: missed {p.missed or '-'}  "
                 f"fp_high {p.fp_high or '-'}  fp_review {p.fp_review or '-'}"
             )
+
+
+@app.command()
+def ner(
+    dataset_dir: Annotated[Path, typer.Option("--dataset")] = DEFAULT_DATASET,
+    tools: str = "spacy,presidio",
+    out: Path = Path("benchmark/results/ner.json"),
+) -> None:
+    """Compare spaCy and Presidio on the planted names (needs `uv sync --group ner`)."""
+    from benchmark.ner_eval import PresidioNER, SpacyNER, evaluate_ner
+
+    dataset = Dataset.load(dataset_dir)
+    makers = {"spacy": SpacyNER, "presidio": PresidioNER}
+    results = []
+    for name in tools.split(","):
+        t0 = time.perf_counter()
+        rec = makers[name]()
+        load = time.perf_counter() - t0
+        r = evaluate_ner(dataset, rec)
+        results.append(r)
+        del rec
+        f, n = r.rate(r.found)
+        e, _ = r.rate(r.exact)
+        typer.echo(f"\n== {name}  (load {load:.0f}s, {r.docs / r.seconds:.0f} docs/s)")
+        typer.echo(f"  names found        {f}/{n} ({f / n:.0%}), whole name covered {e}/{n}")
+        for lang in ("en", "de"):
+            f, n = r.rate(r.found, lang=lang)
+            typer.echo(f"  {lang}                 {f}/{n} ({f / n:.0%})")
+        forms = sorted({k[1] for k in r.total})
+        for form in forms:
+            f, n = r.rate(r.found, form=form)
+            typer.echo(f"  {form:<18} {f}/{n} ({f / n:.0%})")
+        typer.echo(f"  PERSON spans {r.all_spans}, not a known name {r.other_spans}")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(
+        json.dumps([r.to_dict() for r in results], indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    typer.echo(f"\nDetails and samples -> {out}")
 
 
 def _print_table(results: list[Result]) -> None:

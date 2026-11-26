@@ -369,11 +369,64 @@ the first name.
 
 ---
 
+## 012 — Name recognition: spaCy directly, not Presidio; not part of Find's match yet
+
+**Status:** Proposed (2026-11-26). Measured with `python -m benchmark ner`
+(`benchmark/ner_eval.py`, results in `benchmark/results/ner.json`). spaCy and Presidio are in an
+optional dependency group (`uv sync --group ner`), so the core install stays small.
+
+**The test:** 367 planted name mentions in the 2,000 documents (ground truth, 006). A mention
+counts as found when a PERSON span overlaps it. Both tools used the same models,
+`en_core_web_md` and `de_core_news_md`, so the test shows what Presidio adds on top of spaCy.
+
+| | spaCy | Presidio |
+|---|---|---|
+| Names found | 357/367 (97%) | 357/367 (97%) |
+| English / German | 98% / 97% | 98% / 97% |
+| Whole name covered by the span | 322/367 | 322/367 |
+| Surname alone / nickname | 6/8 / 2/2 | 6/8 / 2/2 |
+| Speed | 74 docs/s | 57 docs/s |
+| PERSON spans that aren't a name | 418 | 422 |
+
+**What the numbers say:**
+- **Presidio adds nothing for names.** Its name recogniser *is* spaCy. Its other recognisers
+  (email, phone, IBAN) do what Find already does better, because Find searches for the
+  person's known identifiers instead of every email-shaped string. It is slower and pulls in
+  more dependencies.
+- **German has many false positives:** 414 of 2,526 German PERSON spans aren't names, mostly
+  document headers ("Release-Notiz" 231 times, "Besprechungsnotiz" 146), and even two IBANs and
+  an email. English has 4 of 1,967.
+- **NER and Find miss different things.** Per mention: both find 349, only Find 8, only NER 8,
+  neither 2. NER misses forms Find catches ("Herr Förster", "Meta Hövel", "J. Evans",
+  lowercase names). NER catches what Find leaves out on purpose: 6 of the 8 surname-only
+  mentions and the nickname.
+
+**Proposed:**
+1. **Use spaCy directly, not Presidio**, wherever a name recogniser is needed.
+2. **Don't put NER into Find's matching for now.** Find is already at 97% and NER can't say
+   *whose* name it is. Its only gain is surname-only and nickname mentions.
+3. **Options for those 9 misses (your call):**
+   a. leave them to Verify's retrieval probes (no change to Find);
+   b. a surname that spaCy tags as a person goes to **review**, never high. That changes 008's
+      "surname alone is never a variant", and every other person with that surname in the
+      company lands in review too. Measure the review load before deciding;
+   c. use spaCy in Verify as a cross-check: after Erase, any PERSON span next to a former hit
+      gets flagged.
+   I'd pick **a now and c in Phase 3**. b costs a lot of review work to catch 6 mentions.
+
+**Honest limits:** the names come from Faker and the documents from templates plus a 4B
+paraphraser, so the German header false positives are partly a template artefact. The `md`
+models were used to save memory; `lg` or a transformer model (`de_dep_news_trf`) would likely
+do better on German, at about 10x the memory.
+
+---
+
 ## Open questions
 
 - [ ] Does Qdrant's delete physically remove data, and when? Check segments, the write-ahead
   log and snapshots. (Phase 3)
-- [ ] spaCy or Presidio for German names? Test both on planted mentions. (Phase 2)
+- [x] spaCy or Presidio for German names? Tested 2026-11-26 on 367 planted mentions: same
+  recall (97%), spaCy faster. See 012.
 - [ ] Stopping re-ingested documents from bringing the person back: a block-list of document
   hashes won't match an edited re-upload. Option: run Find on ingestion against a suppression
   list, and record why keeping that list is justified. (Phase 3)
