@@ -371,7 +371,8 @@ the first name.
 
 ## 012 — Name recognition: spaCy directly, not Presidio; not part of Find's match yet
 
-**Status:** Proposed (2026-11-26). Measured with `python -m benchmark ner`
+**Status:** Choice 1 decided (2026-11-26): spaCy directly, not Presidio. Choices 2 and 3 still
+proposed. Measured with `python -m benchmark ner`
 (`benchmark/ner_eval.py`, results in `benchmark/results/ner.json`). spaCy and Presidio are in an
 optional dependency group (`uv sync --group ner`), so the core install stays small.
 
