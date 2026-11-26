@@ -1,0 +1,90 @@
+"""The semantic cache: answers already given, reused when a similar question comes in.
+
+A cached answer is built from retrieved chunks, so it can carry a person's data even when it
+never names them ("The customer was charged twice; the refund went out on Monday."). Matching
+the text can't find that. So every entry records which chunks it was built from
+(`derived_from`), and Find flags an entry when one of its source chunks is the person's
+(DECISIONS.md 013). That is "invalidate by source", not by text.
+
+Stored as its own Qdrant collection: the vector is the embedded question, the payload is a
+Chunk whose text is "Q: …\\nA: …". Question and answer are kept only inside `text`, not as extra
+payload fields, so there is exactly one copy of the personal data per entry to find and erase.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Sequence
+
+from qdrant_client import QdrantClient
+
+from erasure_proof.records import DERIVED_FROM, Chunk
+from erasure_proof.stores.qdrant import QdrantStore
+
+DEFAULT_THRESHOLD = 0.95
+
+
+def entry_text(query: str, answer: str) -> str:
+    return f"Q: {query}\nA: {answer}"
+
+
+def split_entry(text: str) -> tuple[str, str]:
+    query, _, answer = text.partition("\nA: ")
+    return query.removeprefix("Q: "), answer
+
+
+class SemanticCache:
+    def __init__(self, client: QdrantClient, collection: str = "semantic_cache") -> None:
+        self._points = QdrantStore(client, collection)
+
+    @property
+    def location(self) -> str:
+        return f"cache:{self._points.collection}"
+
+    def exists(self) -> bool:
+        return self._points.client.collection_exists(self._points.collection)
+
+    def recreate(self, dim: int) -> None:
+        self._points.recreate(dim)
+
+    def ensure(self, dim: int) -> None:
+        if not self.exists():
+            self._points.recreate(dim)
+
+    def put(
+        self,
+        entry_id: str,
+        query: str,
+        query_vector: Sequence[float],
+        answer: str,
+        sources: Sequence[str],
+    ) -> None:
+        """Store an answer with the chunk IDs it was built from."""
+        chunk = Chunk(
+            chunk_id=entry_id,
+            doc_id=entry_id,
+            owner_id=None,
+            text=entry_text(query, answer),
+            metadata={DERIVED_FROM: list(sources)},
+        )
+        self._points.upsert([chunk], [query_vector])
+
+    def lookup(
+        self, query_vector: Sequence[float], threshold: float = DEFAULT_THRESHOLD
+    ) -> Chunk | None:
+        """The cached entry for a near-identical question, or None on a cache miss."""
+        if not self.exists() or self._points.count() == 0:
+            return None
+        best = self._points.search(query_vector, k=1)
+        if best and best[0][1] >= threshold:
+            return best[0][0]
+        return None
+
+    def count(self) -> int:
+        return self._points.count()
+
+    def iter_chunks(self) -> Iterator[Chunk]:
+        if self.exists():
+            yield from self._points.iter_chunks()
+
+    def delete_chunks(self, chunk_ids: Sequence[str]) -> None:
+        self._points.delete_chunks(chunk_ids)

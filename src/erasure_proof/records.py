@@ -7,6 +7,11 @@ from typing import Any
 
 _CORE_FIELDS = ("chunk_id", "doc_id", "owner_id", "text")
 
+# Metadata key for records built from other records: a list of the source chunk_ids. A semantic
+# cache entry sets it to the chunks its answer came from, so Find can flag the entry when one of
+# those chunks is the person's, even if the answer never names them (DECISIONS.md 013).
+DERIVED_FROM = "derived_from"
+
 
 @dataclass(frozen=True)
 class Chunk:

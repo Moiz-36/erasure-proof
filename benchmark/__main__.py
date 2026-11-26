@@ -1,8 +1,9 @@
-"""Benchmark commands: `python -m benchmark generate | baseline | find | ner`."""
+"""Benchmark commands: `python -m benchmark generate | baseline | find | side | ner`."""
 
 from __future__ import annotations
 
 import json
+import tempfile
 import time
 from dataclasses import asdict
 from pathlib import Path
@@ -12,7 +13,7 @@ import typer
 
 from benchmark.baselines import STRATEGIES
 from benchmark.dataset import Dataset, Generator
-from benchmark.find_eval import FindResult, evaluate_find
+from benchmark.find_eval import FindResult, evaluate_find, evaluate_locations
 from benchmark.measure import Result, measure
 from erasure_proof.embed import SentenceTransformerEmbedder
 from erasure_proof.ingest import index, to_chunks
@@ -114,7 +115,7 @@ def find_cmd(
     typer.echo(f"\nDetails per person -> {out}   (Qdrant: {qdrant_url})")
 
 
-def _print_find(r: FindResult) -> None:
+def _print_find(r: FindResult, per_person: bool = True) -> None:
     n = r.appearances
     high = sum(p.found_high for p in r.people)
     review = sum(p.found_review for p in r.people)
@@ -126,12 +127,47 @@ def _print_find(r: FindResult) -> None:
     typer.echo("Recall by how the person is written (high + review):")
     for form, (found, total) in r.recall_by_form().items():
         typer.echo(f"  {form:<14} {found}/{total} ({found / total:.0%})")
-    for p in r.people:
+    for p in r.people if per_person else []:
         if p.missed or p.fp_high or p.fp_review:
             typer.echo(
                 f"  {p.person_id}: missed {p.missed or '-'}  "
                 f"fp_high {p.fp_high or '-'}  fp_review {p.fp_review or '-'}"
             )
+
+
+@app.command()
+def side(
+    dataset_dir: Annotated[Path, typer.Option("--dataset")] = DEFAULT_DATASET,
+    qdrant_url: Annotated[str, typer.Option(envvar="QDRANT_URL")] = ":memory:",
+    seed: int = 7,
+    out: Path = Path("benchmark/results/side_copies.json"),
+) -> None:
+    """Find over source files, query log and semantic cache, with and without provenance."""
+    from benchmark import side_copies
+
+    dataset = Dataset.load(dataset_dir)
+    embedder = SentenceTransformerEmbedder()
+    store = QdrantStore.connect(qdrant_url, collection="benchmark")
+    index(store, embedder, to_chunks([asdict(d) for d in dataset.documents]))
+
+    report = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        side_stores = side_copies.build(dataset, store, embedder, Path(tmp), seed)
+        stores = [store, *side_stores.stores]
+        for provenance in (True, False):
+            results = evaluate_locations(stores, dataset, side_stores.truth, provenance)
+            label = "with provenance" if provenance else "without provenance (text only)"
+            typer.echo(f"\n===== {label}")
+            for location, r in results.items():
+                name = location.split(":", 1)[0]
+                typer.echo(f"\n--- {name}  ({r.appearances} ground-truth appearances)")
+                _print_find(r, per_person=False)
+            report["provenance" if provenance else "text_only"] = {
+                loc.split(":", 1)[0]: r.to_dict() for loc, r in results.items()
+            }
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    typer.echo(f"\nDetails per person -> {out}")
 
 
 @app.command()

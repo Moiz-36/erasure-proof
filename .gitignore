@@ -7,3 +7,6 @@ __pycache__/
 # Qdrant storage is local only. The synthetic dataset and its paraphrase cache are committed,
 # so the benchmark reproduces without Ollama (DECISIONS.md 010).
 data/qdrant/
+
+# Query log written by `erasure-proof ask`: real questions, may hold personal data.
+data/runtime/

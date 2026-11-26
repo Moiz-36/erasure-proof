@@ -15,8 +15,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 
-from benchmark.dataset import Dataset, Person
-from erasure_proof.find import find
+from benchmark.dataset import Appearance, Dataset, Person
+from erasure_proof.find import Hit, find
 from erasure_proof.profile import Profile
 from erasure_proof.stores.base import Store
 
@@ -102,10 +102,44 @@ class FindResult:
 
 
 def evaluate_find(stores: Sequence[Store], dataset: Dataset) -> FindResult:
+    """Find over `stores`, scored against the document ground truth (hits merged by doc_id)."""
+    hits = {p.person_id: find(request_profile(p), stores) for p in dataset.planted}
+    return score(dataset, dataset.appearances, hits)
+
+
+def evaluate_locations(
+    stores: Sequence[Store],
+    dataset: Dataset,
+    truth: dict[str, Sequence[Appearance]],
+    provenance: bool = True,
+) -> dict[str, FindResult]:
+    """Run Find once per person over all stores together, then score each store on its own.
+
+    All stores go into one Find call, because a derived record (a cache entry) is only flagged
+    through the hits in the store it was built from.
+    """
+    hits = {
+        p.person_id: find(request_profile(p), stores, provenance=provenance)
+        for p in dataset.planted
+    }
+    return {
+        location: score(
+            dataset,
+            rows,
+            {pid: [h for h in hs if h.location == location] for pid, hs in hits.items()},
+        )
+        for location, rows in truth.items()
+    }
+
+
+def score(
+    dataset: Dataset, truth_rows: Sequence[Appearance], hits_by_person: dict[str, list[Hit]]
+) -> FindResult:
     result = FindResult()
     for p in dataset.planted:
-        truth = {a.doc_id: a.role for a in dataset.appearances if a.person_id == p.person_id}
-        hits = find(request_profile(p), stores)
+        mine = [a for a in truth_rows if a.person_id == p.person_id]
+        truth = {a.doc_id: a.role for a in mine}
+        hits = hits_by_person[p.person_id]
 
         # A document's confidence is the best confidence of any hit in it.
         flagged: dict[str, str] = {}
@@ -118,7 +152,7 @@ def evaluate_find(stores: Sequence[Store], dataset: Dataset) -> FindResult:
         for d in missed:
             missed_by_role[truth[d]] = missed_by_role.get(truth[d], 0) + 1
 
-        forms = {a.doc_id: a.form for a in dataset.appearances if a.person_id == p.person_id}
+        forms = {a.doc_id: a.form for a in mine}
         by_form: dict[str, list[int]] = {}
         for d, form in forms.items():
             counts = by_form.setdefault(form, [0, 0])

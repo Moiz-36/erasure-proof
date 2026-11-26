@@ -1,8 +1,13 @@
 """The contract every store adapter meets.
 
 The core pipeline (find, erase, verify) only talks to stores through this interface, so adding
-a new database means writing one adapter. Phase 1 only needs to list and delete chunks; the
-semantic cache, query log and source-file adapters in Phase 2 will extend this contract.
+a new database means writing one adapter. The same small contract covers the vector database,
+the semantic cache, the query log and the source files: each is a list of records with text,
+an optional owner tag and, for derived records, the chunk IDs they came from.
+
+Chunk IDs must be unique across all stores scanned together, because `derived_from` refers to
+them by ID alone. The adapters keep them apart by shape: "doc-0001#0" (vector chunk),
+"doc-0001.txt" (file), "q-…" (query log), "c-…" (cache entry).
 """
 
 from __future__ import annotations

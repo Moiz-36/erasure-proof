@@ -14,20 +14,24 @@ class Hit:
 
     location     the store it was found in ("qdrant:documents")
     chunk_id     the chunk, so Erase can address it
-    source       "metadata" (owner tag) or "content" (found in the text)
-    kind         which identifier matched: name, email, phone, iban, customer_id
+    source       "metadata" (owner tag), "content" (found in the text), or "derived" (the
+                 record was built from a chunk that was hit, DECISIONS.md 013)
+    kind         which identifier matched: name, email, phone, iban, customer_id, or
+                 "provenance" for derived hits
     rule         which variant rule produced the match ("initial", "salutation", ...)
-    span         (start, end) character offsets in the chunk text; None for metadata hits.
+    span         (start, end) character offsets in the chunk text; None for metadata and
+                 derived hits.
                  Erase uses this to redact exactly the mention.
     matched_text the text as written in the chunk. Personal data: kept in memory for Erase,
-                 never written to the deletion report (DECISIONS.md 005).
+                 never written to the deletion report (DECISIONS.md 005). Empty for derived
+                 hits: the record may hold the person's data without naming them.
     confidence   "high" -> Erase may act on it; "review" -> goes to the human review list
     """
 
     location: str
     chunk_id: str
     doc_id: str
-    source: Literal["metadata", "content"]
+    source: Literal["metadata", "content", "derived"]
     kind: str
     rule: str
     span: tuple[int, int] | None

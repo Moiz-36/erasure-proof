@@ -421,6 +421,71 @@ do better on German, at about 10x the memory.
 
 ---
 
+## 013 — Side copies: source files, query log and semantic cache; cache entries found by provenance
+
+**Status:** Proposed (2026-11-26). Built in `src/erasure_proof/stores/` (`files.py`,
+`query_log.py`, `semantic_cache.py`) and `find/__init__.py`. Measured with
+`python -m benchmark side` (`benchmark/side_copies.py`, results in
+`benchmark/results/side_copies.json`).
+
+**What exists now:**
+- **Source files:** a folder of `<doc_id>.txt`. No owner tag, so only content matching applies.
+  Deleting a file is refused if its path would leave the folder.
+- **Query log:** JSONL, one row per question, with the asker's `user_id` as the owner tag.
+  Deletes rewrite the file atomically (temp file + `os.replace`).
+- **Semantic cache:** its own Qdrant collection. Each entry stores `Q: …\nA: …` as its only text
+  and the chunk IDs its answer was built from in `derived_from`.
+- **Provenance in Find:** after scanning every store, a record whose `derived_from` includes a
+  chunk that was hit gets a `derived` hit, with the best confidence of those sources. One level
+  only.
+- `erasure-proof ask` now logs every question and caches every answer, like a real deployment.
+  `erasure-proof find` searches all four stores and hides matched text unless `--show-matches`.
+
+**Benchmark (2,000 docs; 510 logged questions: 150 about people, 50 self-service, 10 about
+decoys, 300 filler; one cache entry per question, top-3 sources; half the answers about a person
+only say "this customer"):**
+
+| Store | Ground truth | Recall high | Recall high + review | FP high | Review load |
+|---|---|---|---|---|---|
+| Source files | 350 | 71% | 97% | 0 | 96 |
+| Query log | 200 | 44% | 100% (self-service 50/50, via owner tag) | 0 | 122 |
+| Cache, text only | 940 | 4% | **17%** (derived 8/790) | 0 | 122 |
+| Cache, with provenance | 940 | 24% | **85%** (derived 652/790) | 0 | 581 |
+
+**What it shows:**
+- Text matching alone misses almost all of the cache: 790 entries were built from a person's
+  chunks, and the text names them in only 8. Provenance finds 652.
+- **All 138 derived misses come from source chunks Find misses itself:** 125 from surname-only
+  mentions and 13 from the nickname, which 008 leaves out on purpose. A few such documents are
+  retrieved again and again by repeated filler questions. Provenance can't do better than Find
+  on the sources, and the test suite checks exactly that.
+- Self-service questions ("Why was I charged twice?") have no identifier in the text. Only the
+  owner tag on the log row finds them.
+- Zero wrong high-confidence hits in every store.
+
+**Your choices:**
+1. **Confidence of a derived hit = the best confidence of its sources** (built). An entry built
+   from a name-only mention goes to review. *Alternative:* **any derived hit is high in the
+   cache**, because dropping a cache entry loses nothing (the source still exists, the next
+   question is answered fresh). That would move most of the 581 cache review items to high, at the cost
+   of a rule that depends on the store type ("Erase acts on high hits only" stops being the whole
+   story). I'd pick the alternative for caches only, and write that a cache drop is "invalidate",
+   not "erase".
+2. **Source files have no owner tag** (built). A file whose only link to the person is the
+   owner tag on its chunk lands in review. *Alternative:* link a file to its chunks by `doc_id`
+   and inherit the chunk's confidence. That is the same "spread by doc_id" question as the
+   chunking open question, so I'd decide it together with that in Phase 3.
+3. **The `find` CLI hides matched text by default** (built). The operator already knows the
+   person, but terminal scrollback and screenshots are copies too. `--show-matches` turns it on.
+
+**Honest limits:** the cache answers are templates, not LLM output, so "half name the person"
+is my choice, not a measurement. Follow-up questions with no identifier ("and the refund?"),
+tied to a person only by a conversation ID, and caches keyed by user aren't modelled. Find over
+the vector store and cache takes about 1.5 s per person (fuzzy matching dominates), fine for one
+request and slow for a batch.
+
+---
+
 ## Open questions
 
 - [ ] Does Qdrant's delete physically remove data, and when? Check segments, the write-ahead
@@ -430,8 +495,8 @@ do better on German, at about 10x the memory.
 - [ ] Stopping re-ingested documents from bringing the person back: a block-list of document
   hashes won't match an edited re-upload. Option: run Find on ingestion against a suppression
   list, and record why keeping that list is justified. (Phase 3)
-- [ ] The semantic cache: invalidate entries by the source chunks they came from, not only by
-  text match. (Phase 2)
+- [x] The semantic cache: invalidate entries by the source chunks they came from, not only by
+  text match. Built 2026-11-26, see 013.
 - [ ] What does "nearby" (009) mean once long documents are chunked, especially semantically?
   A semantic chunker splits a document by topic, so the header chunk ("Customer: Fred
   Hernandez <fred@…>") and the complaint chunk ("He was charged twice…") get separated. The
