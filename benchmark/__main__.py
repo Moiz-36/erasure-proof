@@ -1,4 +1,4 @@
-"""Benchmark commands: `python -m benchmark generate | baseline | find | side | ner`."""
+"""Benchmark commands: `python -m benchmark generate | baseline | find | side | side-erase | ner`."""
 
 from __future__ import annotations
 
@@ -171,6 +171,82 @@ def side(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2), encoding="utf-8")
     typer.echo(f"\nDetails per person -> {out}")
+
+
+@app.command("side-erase")
+def side_erase_cmd(
+    dataset_dir: Annotated[Path, typer.Option("--dataset")] = DEFAULT_DATASET,
+    strategy: Annotated[list[str], typer.Option(help="Repeat to run several.")] = [  # noqa: B006
+        "none",
+        "naive",
+        "keyword",
+        "tool",
+        "tool+review",
+    ],
+    qdrant_url: Annotated[str, typer.Option(envvar="QDRANT_URL")] = ":memory:",
+    seed: int = 7,
+    out: Path = Path("benchmark/results/side_erase.json"),
+) -> None:
+    """Apply each strategy to the vector DB and every side copy, measure what survives per store."""
+    from benchmark import side_copies
+    from benchmark.side_erase import SIDE_STRATEGIES, full_truth, measure_stores, record_counts
+
+    unknown = set(strategy) - SIDE_STRATEGIES.keys()
+    if unknown:
+        raise typer.BadParameter(f"unknown strategies: {sorted(unknown)}")
+
+    dataset = Dataset.load(dataset_dir)
+    embedder = SentenceTransformerEmbedder()
+    chunks = to_chunks([asdict(d) for d in dataset.documents])
+    vectors = embedder.embed([c.text for c in chunks])
+    store = QdrantStore.connect(qdrant_url, collection="benchmark")
+
+    report = {}
+    for name in strategy:
+        with tempfile.TemporaryDirectory() as tmp:
+            # Fresh copies per strategy: the same seed rebuilds the same side copies.
+            index(store, embedder, chunks, vectors)
+            sc = side_copies.build(dataset, store, embedder, Path(tmp), seed)
+            all_stores = [store, *sc.stores]
+            before = record_counts(all_stores)
+            info = SIDE_STRATEGIES[name](store, sc, dataset, embedder) or {}
+            rows = measure_stores(
+                all_stores, full_truth(store, sc, dataset), before, [sc.cache.location]
+            )
+        report[name] = {"stores": [r.to_dict() for r in rows], "info": info}
+
+    _print_side_erase(report)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    typer.echo(f"\nDetails -> {out}   (Qdrant: {qdrant_url})")
+
+
+def _print_side_erase(report: dict) -> None:
+    names = [r["store"] for r in next(iter(report.values()))["stores"]]
+    header = ["strategy", *[f"{n} leaked" for n in names], "decoys touched", "all stores"]
+    rows = [header]
+    for name, rep in report.items():
+        cells = [name]
+        total = leaked = d_total = d_touched = 0
+        for r in rep["stores"]:
+            cells.append(f"{r['leaked']}/{r['appearances']} ({r['leak_rate']:.0%})")
+            total += r["appearances"]
+            leaked += r["leaked"]
+            d_total += r["decoys_total"]
+            d_touched += r["decoys_touched"]
+        cells += [f"{d_touched}/{d_total}", f"{leaked}/{total} ({leaked / total:.0%})"]
+        rows.append(cells)
+    widths = [max(len(row[i]) for row in rows) for i in range(len(header))]
+    for i, row in enumerate(rows):
+        typer.echo("  ".join(c.ljust(w) for c, w in zip(row, widths, strict=True)))
+        if i == 0:
+            typer.echo("  ".join("-" * w for w in widths))
+    for name, rep in report.items():
+        left = {r["store"]: r["leaked_by_role"] for r in rep["stores"] if r["leaked"]}
+        if left and name.startswith("tool"):
+            typer.echo(f"{name} leaks by role: {left}")
+        if rep["info"]:
+            typer.echo(f"{name}: " + ", ".join(f"{k} {v}" for k, v in rep["info"].items()))
 
 
 @app.command()

@@ -631,6 +631,63 @@ benchmark's ground truth (006) stays the real measure.
 
 ---
 
+## 016 — Erase across the side copies: measured per store; name-only questions stay in review
+
+**Status:** Decided (2026-11-27): choices 1, 2 and 3 as recommended. Option 1(a), using the
+session to promote a name-only question, is the planned improvement once the log has a session
+ID. Built in `benchmark/side_erase.py`, run with
+`python -m benchmark side-erase`.
+
+Full-size dataset (2000 docs, 50 people, 5 decoys, seed 7), in-memory Qdrant. Each strategy runs
+over the vector DB **and** the source files, query log and semantic cache, and each store is
+scored on its own ground truth (006).
+
+| Strategy | Qdrant | Source files | Query log | Cache | Namesake records touched | All stores |
+|---|---|---|---|---|---|---|
+| None | 350/350 (100%) | 350/350 (100%) | 200/200 (100%) | 940/940 (100%) | 0/33 | 1840/1840 (100%) |
+| Naive (owner tag, every store) | 200/350 (57%) | 350/350 (100%) | 150/200 (75%) | 940/940 (100%) | 0/33 | 1640/1840 (89%) |
+| Keyword (name/email, every store) | 104/350 (30%) | 104/350 (30%) | 77/200 (38%) | 727/940 (77%) | 31/33 | 1012/1840 (55%) |
+| Tool | 100/350 (29%) | 100/350 (29%) | 113/200 (56%) | **0/940 (0%)** | 13/33, all cache | **313/1840 (17%)** |
+| Tool + perfect review | 9/350 (3%) | 9/350 (3%) | 1/200 (0%) | 0/940 (0%) | 13/33, all cache | **19/1840 (1%)** |
+
+Tool: all 50 requests complete in 1 round, ~6 s each (~19 s with review).
+
+**What it shows:**
+- **The cache is where the baselines fail.** 690 of keyword's 727 cache leaks are derived
+  entries, answers built from the person's chunks that never name them. Only provenance (013)
+  finds them, and invalidating them is free (lossless).
+- **Source files follow the chunks exactly**, because owned documents are deleted everywhere
+  (`extend_to_documents`). Without that, every re-index would bring the person back.
+- **The query log is the one store where keyword beats the tool** (77 vs 113 leaks). All 113 are
+  "about" questions that name the person but have no strong identifier ("What do we know
+  about Fred Hernandez?"). Under 009 those go to review, so Erase leaves them. Keyword deletes
+  them, along with all 10 of the namesakes' questions.
+- **Namesakes:** outside the cache the tool touches 0 namesake records (keyword: 20). Its 13 in
+  the cache are cache misses, nothing lost.
+- What remains after review is surname-only and nickname mentions (8 + 1, same as the vector DB)
+  and one typo'd question.
+
+**Generous baselines:** naive and keyword here run over every store. A typical naive deletion
+only touches the vector DB (the `baseline` command), so the real gap is wider.
+
+**Your choices:**
+1. **Name-only questions in the query log stay in review (009 unchanged).** Recommended. A logged
+   question has no surrounding text to tell the person from a namesake, so the risk of deleting
+   someone else's question is the same as in a document. *Alternatives:* (a) treat a name-only
+   question as high when the asker's session also has a high hit, which needs a session ID
+   the log doesn't have yet; (b) delete every log row matching the full name, which is
+   keyword's behaviour: fewer leaks, 10/10 namesake questions lost.
+2. **Leak rules per store** (`leaks()` in `side_erase.py`): a cache entry leaks while it exists
+   at all; a query-log row leaks while it holds the surface *or* the owner tag. The alternative
+   for the cache is to check the text only, which would score derived entries as clean and hide
+   the 690.
+3. **Report "All stores" as one headline number** (17% vs 55%). Each appearance counts once per
+   store, so one person mentioned in a document counts in Qdrant *and* in files. That's
+   deliberate (each copy is a separate place to leak from), but say so whenever the number is
+   quoted.
+
+---
+
 ## Open questions
 
 - [ ] Does Qdrant's delete physically remove data, and when? Check segments, the write-ahead

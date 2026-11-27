@@ -1,0 +1,426 @@
+{
+  "none": {
+    "stores": [
+      {
+        "store": "qdrant",
+        "appearances": 350,
+        "leaked": 350,
+        "leaked_by_role": {
+          "near_duplicate": 50,
+          "owner": 150,
+          "mention": 150
+        },
+        "leaked_by_form": {
+          "standard": 314,
+          "typo": 11,
+          "reversed": 9,
+          "lowercase": 7,
+          "surname_only": 8,
+          "nickname": 1
+        },
+        "decoys_total": 5,
+        "decoys_touched": 0,
+        "records_before": 2000,
+        "records_after": 2000,
+        "leak_rate": 1.0
+      },
+      {
+        "store": "files",
+        "appearances": 350,
+        "leaked": 350,
+        "leaked_by_role": {
+          "near_duplicate": 50,
+          "owner": 150,
+          "mention": 150
+        },
+        "leaked_by_form": {
+          "standard": 314,
+          "typo": 11,
+          "reversed": 9,
+          "lowercase": 7,
+          "surname_only": 8,
+          "nickname": 1
+        },
+        "decoys_total": 5,
+        "decoys_touched": 0,
+        "records_before": 2000,
+        "records_after": 2000,
+        "leak_rate": 1.0
+      },
+      {
+        "store": "querylog",
+        "appearances": 200,
+        "leaked": 200,
+        "leaked_by_role": {
+          "about": 150,
+          "owner": 50
+        },
+        "leaked_by_form": {
+          "typo": 31,
+          "lowercase": 24,
+          "standard": 95,
+          "self_service": 50
+        },
+        "decoys_total": 10,
+        "decoys_touched": 0,
+        "records_before": 510,
+        "records_after": 510,
+        "leak_rate": 1.0
+      },
+      {
+        "store": "cache",
+        "appearances": 940,
+        "leaked": 940,
+        "leaked_by_role": {
+          "about": 150,
+          "derived": 790
+        },
+        "leaked_by_form": {
+          "typo": 31,
+          "derived": 790,
+          "lowercase": 24,
+          "standard": 95
+        },
+        "decoys_total": 13,
+        "decoys_touched": 0,
+        "records_before": 510,
+        "records_after": 510,
+        "leak_rate": 1.0
+      }
+    ],
+    "info": {}
+  },
+  "naive": {
+    "stores": [
+      {
+        "store": "qdrant",
+        "appearances": 350,
+        "leaked": 200,
+        "leaked_by_role": {
+          "near_duplicate": 50,
+          "mention": 150
+        },
+        "leaked_by_form": {
+          "standard": 164,
+          "typo": 11,
+          "reversed": 9,
+          "lowercase": 7,
+          "surname_only": 8,
+          "nickname": 1
+        },
+        "decoys_total": 5,
+        "decoys_touched": 0,
+        "records_before": 2000,
+        "records_after": 1850,
+        "leak_rate": 0.5714285714285714
+      },
+      {
+        "store": "files",
+        "appearances": 350,
+        "leaked": 350,
+        "leaked_by_role": {
+          "near_duplicate": 50,
+          "owner": 150,
+          "mention": 150
+        },
+        "leaked_by_form": {
+          "standard": 314,
+          "typo": 11,
+          "reversed": 9,
+          "lowercase": 7,
+          "surname_only": 8,
+          "nickname": 1
+        },
+        "decoys_total": 5,
+        "decoys_touched": 0,
+        "records_before": 2000,
+        "records_after": 2000,
+        "leak_rate": 1.0
+      },
+      {
+        "store": "querylog",
+        "appearances": 200,
+        "leaked": 150,
+        "leaked_by_role": {
+          "about": 150
+        },
+        "leaked_by_form": {
+          "typo": 31,
+          "lowercase": 24,
+          "standard": 95
+        },
+        "decoys_total": 10,
+        "decoys_touched": 0,
+        "records_before": 510,
+        "records_after": 460,
+        "leak_rate": 0.75
+      },
+      {
+        "store": "cache",
+        "appearances": 940,
+        "leaked": 940,
+        "leaked_by_role": {
+          "about": 150,
+          "derived": 790
+        },
+        "leaked_by_form": {
+          "typo": 31,
+          "derived": 790,
+          "lowercase": 24,
+          "standard": 95
+        },
+        "decoys_total": 13,
+        "decoys_touched": 0,
+        "records_before": 510,
+        "records_after": 510,
+        "leak_rate": 1.0
+      }
+    ],
+    "info": {}
+  },
+  "keyword": {
+    "stores": [
+      {
+        "store": "qdrant",
+        "appearances": 350,
+        "leaked": 104,
+        "leaked_by_role": {
+          "mention": 104
+        },
+        "leaked_by_form": {
+          "standard": 68,
+          "typo": 11,
+          "reversed": 9,
+          "lowercase": 7,
+          "surname_only": 8,
+          "nickname": 1
+        },
+        "decoys_total": 5,
+        "decoys_touched": 5,
+        "records_before": 2000,
+        "records_after": 1749,
+        "leak_rate": 0.29714285714285715
+      },
+      {
+        "store": "files",
+        "appearances": 350,
+        "leaked": 104,
+        "leaked_by_role": {
+          "mention": 104
+        },
+        "leaked_by_form": {
+          "standard": 68,
+          "typo": 11,
+          "reversed": 9,
+          "lowercase": 7,
+          "surname_only": 8,
+          "nickname": 1
+        },
+        "decoys_total": 5,
+        "decoys_touched": 5,
+        "records_before": 2000,
+        "records_after": 1749,
+        "leak_rate": 0.29714285714285715
+      },
+      {
+        "store": "querylog",
+        "appearances": 200,
+        "leaked": 77,
+        "leaked_by_role": {
+          "about": 77
+        },
+        "leaked_by_form": {
+          "typo": 31,
+          "lowercase": 24,
+          "standard": 22
+        },
+        "decoys_total": 10,
+        "decoys_touched": 10,
+        "records_before": 510,
+        "records_after": 377,
+        "leak_rate": 0.385
+      },
+      {
+        "store": "cache",
+        "appearances": 940,
+        "leaked": 727,
+        "leaked_by_role": {
+          "derived": 690,
+          "about": 37
+        },
+        "leaked_by_form": {
+          "derived": 690,
+          "lowercase": 12,
+          "typo": 15,
+          "standard": 10
+        },
+        "decoys_total": 13,
+        "decoys_touched": 11,
+        "records_before": 510,
+        "records_after": 387,
+        "leak_rate": 0.7734042553191489
+      }
+    ],
+    "info": {}
+  },
+  "tool": {
+    "stores": [
+      {
+        "store": "qdrant",
+        "appearances": 350,
+        "leaked": 100,
+        "leaked_by_role": {
+          "mention": 100
+        },
+        "leaked_by_form": {
+          "standard": 64,
+          "typo": 11,
+          "reversed": 9,
+          "lowercase": 7,
+          "surname_only": 8,
+          "nickname": 1
+        },
+        "decoys_total": 5,
+        "decoys_touched": 0,
+        "records_before": 2000,
+        "records_after": 1850,
+        "leak_rate": 0.2857142857142857
+      },
+      {
+        "store": "files",
+        "appearances": 350,
+        "leaked": 100,
+        "leaked_by_role": {
+          "mention": 100
+        },
+        "leaked_by_form": {
+          "standard": 64,
+          "typo": 11,
+          "reversed": 9,
+          "lowercase": 7,
+          "surname_only": 8,
+          "nickname": 1
+        },
+        "decoys_total": 5,
+        "decoys_touched": 0,
+        "records_before": 2000,
+        "records_after": 1850,
+        "leak_rate": 0.2857142857142857
+      },
+      {
+        "store": "querylog",
+        "appearances": 200,
+        "leaked": 113,
+        "leaked_by_role": {
+          "about": 113
+        },
+        "leaked_by_form": {
+          "typo": 31,
+          "lowercase": 24,
+          "standard": 58
+        },
+        "decoys_total": 10,
+        "decoys_touched": 0,
+        "records_before": 510,
+        "records_after": 460,
+        "leak_rate": 0.565
+      },
+      {
+        "store": "cache",
+        "appearances": 940,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "leaked_by_form": {},
+        "decoys_total": 13,
+        "decoys_touched": 13,
+        "records_before": 510,
+        "records_after": 106,
+        "leak_rate": 0.0
+      }
+    ],
+    "info": {
+      "complete": 50,
+      "requests": 50,
+      "seconds_per_request": 6.196062096000169,
+      "rounds_max": 1,
+      "review_left": 314,
+      "near_copies_kept": 50
+    }
+  },
+  "tool+review": {
+    "stores": [
+      {
+        "store": "qdrant",
+        "appearances": 350,
+        "leaked": 9,
+        "leaked_by_role": {
+          "mention": 9
+        },
+        "leaked_by_form": {
+          "surname_only": 8,
+          "nickname": 1
+        },
+        "decoys_total": 5,
+        "decoys_touched": 0,
+        "records_before": 2000,
+        "records_after": 1800,
+        "leak_rate": 0.025714285714285714
+      },
+      {
+        "store": "files",
+        "appearances": 350,
+        "leaked": 9,
+        "leaked_by_role": {
+          "mention": 9
+        },
+        "leaked_by_form": {
+          "surname_only": 8,
+          "nickname": 1
+        },
+        "decoys_total": 5,
+        "decoys_touched": 0,
+        "records_before": 2000,
+        "records_after": 1850,
+        "leak_rate": 0.025714285714285714
+      },
+      {
+        "store": "querylog",
+        "appearances": 200,
+        "leaked": 1,
+        "leaked_by_role": {
+          "about": 1
+        },
+        "leaked_by_form": {
+          "typo": 1
+        },
+        "decoys_total": 10,
+        "decoys_touched": 0,
+        "records_before": 510,
+        "records_after": 460,
+        "leak_rate": 0.005
+      },
+      {
+        "store": "cache",
+        "appearances": 940,
+        "leaked": 0,
+        "leaked_by_role": {},
+        "leaked_by_form": {},
+        "decoys_total": 13,
+        "decoys_touched": 13,
+        "records_before": 510,
+        "records_after": 106,
+        "leak_rate": 0.0
+      }
+    ],
+    "info": {
+      "complete": 50,
+      "requests": 50,
+      "seconds_per_request": 19.083661597999598,
+      "rounds_max": 1,
+      "review_shown": 314,
+      "review_approved": 294,
+      "near_copies_asked": 50,
+      "of_which_forwards": 50
+    }
+  }
+}

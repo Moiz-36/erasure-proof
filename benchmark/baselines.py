@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from statistics import mean
 
-from benchmark.dataset import Dataset
+from benchmark.dataset import Appearance, Dataset
 from benchmark.find_eval import request_profile
 from erasure_proof.embed import Embedder
 from erasure_proof.pipeline import erase_person
+from erasure_proof.stores.base import Store
 from erasure_proof.stores.qdrant import QdrantStore
 
 # A strategy may return a few numbers about itself (time, rounds); baselines return None.
@@ -37,21 +38,40 @@ def keyword(store: QdrantStore, dataset: Dataset, embedder: Embedder) -> None:
     store.delete_chunks(doomed)
 
 
-def _tool(store: QdrantStore, dataset: Dataset, embedder: Embedder, review: bool) -> dict:
+def _tool(
+    store: QdrantStore,
+    dataset: Dataset,
+    embedder: Embedder,
+    review: bool,
+    side_stores: Sequence[Store] = (),
+    side_truth: Mapping[str, Sequence[Appearance]] | None = None,
+) -> dict:
+    """Run the tool for every planted person over `store` plus any `side_stores`.
+
+    `side_truth` (location -> appearances) is only used by the perfect reviewer, to judge a
+    side-copy record by that store's own ground truth. Locations without one fall back to the
+    document ground truth (the vector DB and the source files share doc_ids).
+    """
     runs, shown, approved, asked, asked_copies = [], 0, 0, 0, 0
     role = {(a.doc_id, a.person_id): a.role for a in dataset.appearances}
+    side_truth = side_truth or {}
     for p in dataset.planted:
         reviewer = ask_delete = None
         if review:
             # A perfect human: approves a review record exactly when the ground truth says it
             # is this person. Real reviewers make mistakes, so this is a best case.
-            mine = {a.doc_id for a in dataset.appearances if a.person_id == p.person_id}
+            docs = {a.doc_id for a in dataset.appearances if a.person_id == p.person_id}
+            by_location = {
+                loc: {a.doc_id for a in rows if a.person_id == p.person_id}
+                for loc, rows in side_truth.items()
+            }
 
-            def reviewer(location, chunk_id, doc_id, mine=mine):
+            def reviewer(location, chunk_id, doc_id, docs=docs, by_location=by_location):
                 nonlocal shown, approved
+                yes = doc_id in by_location.get(location, docs)
                 shown += 1
-                approved += doc_id in mine
-                return doc_id in mine
+                approved += yes
+                return yes
 
             # Asked "delete the whole document?" for a near-copy: yes exactly when the ground
             # truth says it's a copy of the person's document (a forward), never for a note.
@@ -63,7 +83,12 @@ def _tool(store: QdrantStore, dataset: Dataset, embedder: Embedder, review: bool
                 return is_copy
 
         r = erase_person(
-            request_profile(p), [store], store, embedder, reviewer=reviewer, ask_delete=ask_delete
+            request_profile(p),
+            [store, *side_stores],
+            store,
+            embedder,
+            reviewer=reviewer,
+            ask_delete=ask_delete,
         )
         runs.append(r)
     info = {
