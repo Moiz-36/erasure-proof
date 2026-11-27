@@ -1,0 +1,76 @@
+[
+  {
+    "stage": "before delete (control)",
+    "found": {
+      "text": [
+        "0/segments/9006a2d9-7c1b-4c41-9ccd-72c75712bb74/payload_storage/page_0.dat",
+        "0/wal/open-1"
+      ],
+      "vector (stored)": [
+        "0/segments/9006a2d9-7c1b-4c41-9ccd-72c75712bb74/vector_storage/vectors/chunk_0.mmap"
+      ]
+    },
+    "files": 274,
+    "clean": false
+  },
+  {
+    "stage": "right after delete",
+    "found": {
+      "text": [
+        "0/segments/9006a2d9-7c1b-4c41-9ccd-72c75712bb74/payload_storage/page_0.dat",
+        "0/wal/open-1"
+      ],
+      "vector (stored)": [
+        "0/segments/9006a2d9-7c1b-4c41-9ccd-72c75712bb74/vector_storage/vectors/chunk_0.mmap"
+      ]
+    },
+    "files": 274,
+    "clean": false
+  },
+  {
+    "stage": "after flush",
+    "found": {
+      "text": [
+        "0/segments/9006a2d9-7c1b-4c41-9ccd-72c75712bb74/payload_storage/page_0.dat",
+        "0/wal/open-1"
+      ],
+      "vector (stored)": [
+        "0/segments/9006a2d9-7c1b-4c41-9ccd-72c75712bb74/vector_storage/vectors/chunk_0.mmap"
+      ]
+    },
+    "files": 274,
+    "clean": false
+  },
+  {
+    "stage": "after compact()",
+    "found": {
+      "text": [
+        "0/wal/open-1"
+      ]
+    },
+    "files": 272,
+    "clean": false
+  },
+  {
+    "stage": "after 70 x 500 overwrites",
+    "found": {},
+    "files": 278,
+    "clean": true
+  },
+  {
+    "stage": "snapshot taken before delete",
+    "found": {
+      "text": [
+        "0/segments/9006a2d9-7c1b-4c41-9ccd-72c75712bb74.tar",
+        "0/segments/9006a2d9-7c1b-4c41-9ccd-72c75712bb74.tar/snapshot/files/payload_storage/page_0.dat",
+        "0/wal/open-1"
+      ],
+      "vector (stored)": [
+        "0/segments/9006a2d9-7c1b-4c41-9ccd-72c75712bb74.tar",
+        "0/segments/9006a2d9-7c1b-4c41-9ccd-72c75712bb74.tar/snapshot/files/vector_storage/vectors/chunk_0.mmap"
+      ]
+    },
+    "files": 138,
+    "clean": false
+  }
+]

@@ -1,4 +1,4 @@
-"""Benchmark commands: `python -m benchmark generate | baseline | find | side | side-erase | ner`."""
+"""Benchmark commands: `python -m benchmark generate | baseline | find | side | side-erase | physical | reingest | ner`."""
 
 from __future__ import annotations
 
@@ -247,6 +247,76 @@ def _print_side_erase(report: dict) -> None:
             typer.echo(f"{name} leaks by role: {left}")
         if rep["info"]:
             typer.echo(f"{name}: " + ", ".join(f"{k} {v}" for k, v in rep["info"].items()))
+
+
+@app.command()
+def physical(
+    qdrant_url: Annotated[str, typer.Option(envvar="QDRANT_URL")] = "http://localhost:6333",
+    storage: Annotated[
+        Path, typer.Option(help="Host folder mounted as /qdrant/storage (docker-compose.yml).")
+    ] = Path("data/qdrant"),
+    out: Path = Path("benchmark/results/physical.json"),
+) -> None:
+    """Does a Qdrant delete remove the bytes from disk? Needs the Docker server (017)."""
+    from benchmark.physical import run
+
+    scans = run(qdrant_url, storage)
+    for s in scans:
+        state = "clean" if s.clean else "STILL ON DISK"
+        typer.echo(f"\n{s.stage:<32} {state}   ({s.files} files searched)")
+        for needle, files in s.found.items():
+            typer.echo(f"  {needle:<18} {', '.join(files)}")
+    if len(scans) == 1:
+        typer.echo("\nControl failed: the canary isn't on disk even before the delete. Stopped.")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(
+        json.dumps([asdict(s) | {"clean": s.clean} for s in scans], indent=2), encoding="utf-8"
+    )
+    typer.echo(f"\nDetails -> {out}")
+
+
+@app.command()
+def reingest(
+    dataset_dir: Annotated[Path, typer.Option("--dataset")] = DEFAULT_DATASET,
+    out: Path = Path("benchmark/results/reingest.json"),
+) -> None:
+    """After everyone is erased, upload the dataset again: how much comes back, per gate (018)."""
+    from benchmark.reingest import run
+
+    results = run(Dataset.load(dataset_dir))
+    header = (
+        "re-upload",
+        "gate",
+        "appearances back",
+        "blocked",
+        "redacted",
+        "review",
+        "namesake docs changed",
+        "other docs changed",
+        "seconds",
+    )
+    rows = [header] + [
+        (
+            r.version,
+            r.gate,
+            f"{r.back}/{r.appearances} ({r.back_rate:.0%})",
+            str(r.blocked),
+            str(r.redacted),
+            str(r.review),
+            f"{r.decoy_docs_changed}/{r.decoy_docs}",
+            str(r.other_docs_changed),
+            f"{r.seconds:.1f}",
+        )
+        for r in results
+    ]
+    widths = [max(len(row[i]) for row in rows) for i in range(len(header))]
+    for i, row in enumerate(rows):
+        typer.echo("  ".join(c.ljust(w) for c, w in zip(row, widths, strict=True)))
+        if i == 0:
+            typer.echo("  ".join("-" * w for w in widths))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps([r.to_dict() for r in results], indent=2), encoding="utf-8")
+    typer.echo(f"\nDetails -> {out}")
 
 
 @app.command()

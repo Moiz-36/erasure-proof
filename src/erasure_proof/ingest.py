@@ -10,6 +10,7 @@ from typing import Any
 from erasure_proof.embed import Embedder
 from erasure_proof.records import Chunk
 from erasure_proof.stores.qdrant import QdrantStore
+from erasure_proof.suppress import Gate, Screened, screen
 
 _METADATA_FIELDS = ("doc_type", "lang")
 
@@ -47,3 +48,21 @@ def index(
         vectors = embedder.embed([c.text for c in chunks])
     store.recreate(embedder.dim)
     store.upsert(chunks, vectors)
+
+
+def add(
+    store: QdrantStore,
+    embedder: Embedder,
+    chunks: Sequence[Chunk],
+    gates: Sequence[Gate] = (),
+) -> Screened:
+    """Index new chunks into an existing collection, screened against the suppression list.
+
+    Unlike `index`, nothing already there is replaced. Every chunk passes the gate first
+    (DECISIONS.md 018): an erased person's documents are blocked, their strong identifiers
+    redacted, name-only matches indexed and listed for review.
+    """
+    screened = screen(chunks, gates)
+    if screened.index:
+        store.upsert(screened.index, embedder.embed([c.text for c in screened.index]))
+    return screened

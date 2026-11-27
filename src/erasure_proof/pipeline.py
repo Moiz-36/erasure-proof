@@ -42,6 +42,10 @@ class Round:
 class Run:
     rounds: list[Round] = field(default_factory=list)
     seconds: float = 0.0
+    # Physical deletion (DECISIONS.md 017), per store that was changed: "compacted" or why not.
+    physical: dict[str, str] = field(default_factory=dict)
+    # Snapshots that existed when the run ended. Taken before it, they still hold the person.
+    snapshots: dict[str, list[str]] = field(default_factory=dict)
 
     @property
     def complete(self) -> bool:
@@ -71,6 +75,7 @@ def erase_person(
     ask_delete: DeleteAsker | None = None,
     max_rounds: int = MAX_ROUNDS,
     k: int = 5,
+    compact: bool = True,
 ) -> Run:
     """Erase one person. `vectors` is the store the RAG pipeline retrieves from (also in stores).
 
@@ -79,6 +84,9 @@ def erase_person(
 
     Near-copies of an owned document are redacted and listed in `Run.open_questions`. With
     `ask_delete`, each is asked once; a yes deletes the whole record.
+
+    With `compact` (the default), every changed store that supports it rewrites its files
+    afterwards, so deleted and overwritten records leave the disk, not only the index (017).
     """
     t0 = time.perf_counter()
     lossless = [s.location for s in stores if getattr(s, "lossless_delete", False)]
@@ -118,5 +126,21 @@ def erase_person(
         run.rounds.append(Round(p, applied, v))
         if v.passed:
             break
+    if compact:
+        _compact(run, stores)
     run.seconds = time.perf_counter() - t0
     return run
+
+
+def _compact(run: Run, stores: Sequence[Store]) -> None:
+    """Rewrite the files of every store this run changed (deleted, redacted or invalidated in).
+
+    A redaction counts: an overwrite leaves the old version in the segment just like a delete.
+    """
+    changed = {loc for r in run.rounds for loc, _ in r.applied.deleted + r.applied.redacted}
+    for store in stores:
+        if store.location not in changed or not hasattr(store, "compact"):
+            continue
+        done = store.compact()
+        run.physical[store.location] = "compacted" if done else "nothing on disk (in-memory)"
+        run.snapshots[store.location] = store.snapshots()

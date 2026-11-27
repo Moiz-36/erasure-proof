@@ -1,0 +1,140 @@
+"""Physical deletion (017) and the re-ingestion gate (018)."""
+
+import json
+
+import pytest
+
+from benchmark.reingest import run as reingest
+from erasure_proof.ingest import add, index, to_chunks
+from erasure_proof.pipeline import erase_person
+from erasure_proof.records import Chunk
+from erasure_proof.stores.qdrant import QdrantStore
+from erasure_proof.suppress import (
+    HashedGate,
+    ProfileGate,
+    SuppressionList,
+    screen,
+    tokens_for,
+)
+from tests.test_find import FRED
+
+KEY = b"\x02" * 32
+
+OWNED = Chunk("t1#0", "t1", "P01", "Ticket from Fred Hernandez: charged twice.")
+MENTION = Chunk("m1#0", "m1", "E01", "Escalated by fred.hernandez@example.net, tel 0151 2215279.")
+NAME_ONLY = Chunk("n1#0", "n1", "E01", "Meeting: Fred Hernandez asked about the export.")
+GROUPED_IBAN = Chunk("i1#0", "i1", "E01", "Refund to IBAN DE67 3562 3012 3836 0777 67 today.")
+OTHER = Chunk("o1#0", "o1", "E02", "Release 2.1: faster PDF upload. Contact anna@example.org.")
+
+
+def _gates(kind):
+    if kind == "plain":
+        return [ProfileGate(FRED)]
+    return [HashedGate({k: set(v) for k, v in tokens_for(FRED, KEY).items()}, KEY)]
+
+
+@pytest.mark.parametrize("kind", ["plain", "hashed"])
+def test_gate_blocks_redacts_and_flags(kind):
+    s = screen([OWNED, MENTION, NAME_ONLY, GROUPED_IBAN, OTHER], _gates(kind))
+    assert s.blocked == ["t1#0"]  # owner tag: not indexed at all
+    assert set(s.redacted) == {"m1#0", "i1#0"}
+    assert s.review == ["n1#0"]  # name only: could be a namesake (009)
+    indexed = {c.chunk_id: c.text for c in s.index}
+    assert indexed["m1#0"] == "Escalated by [EMAIL], tel [PHONE]."
+    assert indexed["i1#0"] == "Refund to IBAN [IBAN] today."
+    assert indexed["n1#0"] == NAME_ONLY.text and indexed["o1#0"] == OTHER.text
+
+
+@pytest.mark.parametrize("kind", ["plain", "hashed"])
+def test_gate_ignores_namesake_and_lookalikes(kind):
+    namesake = Chunk("x1#0", "x1", "X01", "CRM: Fred Hernandez <fred.h@other.example>")
+    near = Chunk("x2#0", "x2", "E01", "Mail xfred.hernandez@example.net.au, tel 0151 2215270.")
+    s = screen([namesake, near], _gates(kind))
+    assert not s.blocked and not s.redacted
+    assert s.review == ["x1#0"]  # a name hit is only ever review
+
+
+@pytest.mark.parametrize("kind", ["plain", "hashed"])
+def test_longer_number_is_not_the_persons(kind):
+    longer = Chunk("z1#0", "z1", "E01", "Hotline 0151 22152790, IBAN DE67356230123836077767 9")
+    s = screen([longer], _gates(kind))
+    indexed = {c.chunk_id: c.text for c in s.index}
+    assert "22152790" in indexed["z1#0"]  # the phone is someone else's: a longer number
+    assert "[IBAN]" in indexed["z1#0"]  # the IBAN is Fred's; " 9" is a separate token
+
+
+def test_only_the_plain_gate_sees_typos():
+    typo = Chunk("y1#0", "y1", "E01", "Call back Fred Hernadnez tomorrow.")
+    assert screen([typo], _gates("plain")).review == ["y1#0"]
+    assert screen([typo], _gates("hashed")).review == []
+
+
+def test_hashed_list_holds_no_identifier(tmp_path):
+    sl = SuppressionList(tmp_path / "s.jsonl")
+    sl.add(FRED)
+    raw = (tmp_path / "s.jsonl").read_text(encoding="utf-8").casefold()
+    for needle in ("hernandez", "fred", "example.net", "2215279", "de67", "p01"):
+        assert needle not in raw
+    assert (tmp_path / "s.key").exists()
+    assert screen([MENTION], sl.gates()).redacted == ["m1#0"]
+
+
+def test_hashed_list_without_its_key_refuses(tmp_path):
+    sl = SuppressionList(tmp_path / "s.jsonl")
+    sl.add(FRED)
+    (tmp_path / "s.key").unlink()
+    with pytest.raises(RuntimeError, match="missing"):
+        sl.gates()
+
+
+def test_plain_list_round_trip(tmp_path):
+    sl = SuppressionList(tmp_path / "s.jsonl")
+    sl.add(FRED, mode="plain")
+    row = json.loads((tmp_path / "s.jsonl").read_text(encoding="utf-8"))
+    assert row["profile"]["last_name"] == "Hernandez"
+    assert screen([OWNED], sl.gates()).blocked == ["t1#0"]
+
+
+def test_add_indexes_only_what_the_gate_lets_through(embedder):
+    store = QdrantStore.connect(":memory:", collection="gate")
+    index(store, embedder, [OTHER])
+    add(store, embedder, [OWNED, MENTION], _gates("hashed"))
+    texts = {c.chunk_id: c.text for c in store.iter_chunks()}
+    assert set(texts) == {"o1#0", "m1#0"} and "[EMAIL]" in texts["m1#0"]
+
+
+def test_reingest_benchmark_gate_beats_hash_list_on_edits(dataset):
+    rows = {(r.version, r.gate): r for r in reingest(dataset)}
+    assert rows[("identical", "doc-hash")].back == 0
+    assert rows[("edited", "doc-hash")].back == rows[("edited", "none")].back
+    for version in ("identical", "edited", "edited, untagged"):
+        for gate in ("plain", "hashed"):
+            r = rows[(version, gate)]
+            assert r.back < rows[(version, "none")].back
+            assert r.decoy_docs_changed == 0 and r.other_docs_changed == 0
+            # Whatever comes back is a name-only mention, left for review on purpose
+            assert set(r.back_by_form) <= {
+                "standard",
+                "typo",
+                "reversed",
+                "lowercase",
+                "surname_only",
+                "nickname",
+            }
+
+
+# ---- physical deletion (017) ----
+
+
+def test_in_memory_store_has_nothing_to_compact(embedder):
+    store = QdrantStore.connect(":memory:", collection="mem")
+    index(store, embedder, to_chunks([{"doc_id": "d", "owner_id": "P01", "text": "x"}]))
+    assert not store.on_server and store.compact() is False and store.snapshots() == []
+
+
+def test_pipeline_reports_disk_status_for_changed_stores(embedder):
+    store = QdrantStore.connect(":memory:", collection="phys")
+    index(store, embedder, [OWNED, OTHER])
+    run = erase_person(FRED, [store], store, embedder)
+    assert run.physical == {store.location: "nothing on disk (in-memory)"}
+    assert erase_person(FRED, [store], store, embedder, compact=False).physical == {}

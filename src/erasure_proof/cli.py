@@ -32,15 +32,39 @@ CacheCollection = Annotated[str, typer.Option(help="Qdrant collection used as se
 
 DEFAULT_QUERY_LOG = Path("data/runtime/query_log.jsonl")
 DEFAULT_CACHE = "semantic_cache"
+DEFAULT_SUPPRESSION = Path("data/runtime/suppression.jsonl")
+SuppressionPath = Annotated[
+    Path,
+    typer.Option(
+        help="Suppression list of erased people (DECISIONS.md 018). Its key file sits beside it."
+    ),
+]
 
 
 @app.command()
 def index(
     dataset: Annotated[Path, typer.Argument()] = Path("data/dataset/documents.jsonl"),
     qdrant_url: QdrantUrl = "http://localhost:6333",
+    suppression: SuppressionPath = DEFAULT_SUPPRESSION,
 ) -> None:
-    """Embed the dataset and load it into Qdrant."""
+    """Embed the dataset and load it into Qdrant, screened against the suppression list.
+
+    Anyone erased before stays erased: their documents are blocked, their strong identifiers
+    redacted, and name-only matches indexed but listed for review (DECISIONS.md 018).
+    """
+    from erasure_proof.suppress import SuppressionList, screen
+
     chunks = to_chunks(load_documents(dataset))
+    gates = SuppressionList(suppression).gates()
+    if gates:
+        s = screen(chunks, gates)
+        chunks = s.index
+        typer.echo(
+            f"Suppression list ({len(gates)} erased): {len(s.blocked)} blocked, "
+            f"{len(s.redacted)} redacted, {len(s.review)} for review"
+        )
+        for chunk_id in s.review:
+            typer.echo(f"  review  {chunk_id}  (a name of an erased person, no strong identifier)")
     store = QdrantStore.connect(qdrant_url)
     index_chunks(store, SentenceTransformerEmbedder(), chunks)
     typer.echo(f"Indexed {store.count()} chunks into {store.location}")
@@ -218,6 +242,10 @@ def erase_cmd(
     sources: Annotated[
         Path | None, typer.Option(help="Folder with the source documents (*.txt).")
     ] = None,
+    suppress: Annotated[
+        bool, typer.Option(help="Add the person to the suppression list after erasing.")
+    ] = True,
+    suppression: SuppressionPath = DEFAULT_SUPPRESSION,
 ) -> None:
     """Erase one person: Find, then delete or redact, then Verify (DECISIONS.md 014, 015).
 
@@ -260,6 +288,22 @@ def erase_cmd(
                 typer.echo(f"      {d}")
     state = "COMPLETE" if run.complete else "INCOMPLETE: needs a human"
     typer.echo(f"\n{state} after {len(run.rounds)} round(s), {run.seconds:.1f}s")
+
+    # Physical deletion (017): what compaction did, and what it can't reach.
+    for location, status in run.physical.items():
+        typer.echo(f"  disk      {location}: {status}")
+        for name in run.snapshots.get(location, []):
+            typer.echo(f"  snapshot  {location}: {name} may predate this erasure; delete it")
+    if run.physical:
+        typer.echo(
+            "  The write-ahead log keeps the original writes until later writes rotate it out "
+            "(wal_capacity_mb, 32 MB by default)."
+        )
+    if suppress:
+        from erasure_proof.suppress import SuppressionList
+
+        SuppressionList(suppression).add(profile)
+        typer.echo(f"  Added to the suppression list ({suppression}): re-uploads are screened.")
 
 
 def _print_plan(p) -> None:

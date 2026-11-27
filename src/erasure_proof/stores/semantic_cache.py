@@ -48,6 +48,13 @@ class SemanticCache:
     def exists(self) -> bool:
         return self._points.client.collection_exists(self._points.collection)
 
+    def compact(self, timeout: float = 300.0) -> bool:
+        """The cache is a Qdrant collection too: invalidated entries stay on disk until this."""
+        return self.exists() and self._points.compact(timeout)
+
+    def snapshots(self) -> list[str]:
+        return self._points.snapshots() if self.exists() else []
+
     def recreate(self, dim: int) -> None:
         self._points.recreate(dim)
 

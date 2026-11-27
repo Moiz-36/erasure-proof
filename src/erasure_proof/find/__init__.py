@@ -24,17 +24,17 @@ documents are split, this becomes a character window.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import replace
 
-from erasure_proof.find.content import find_in_text
+from erasure_proof.find.content import Match, find_in_text
 from erasure_proof.find.hits import Confidence, Hit
 from erasure_proof.find.metadata import owned_by
 from erasure_proof.profile import Profile
 from erasure_proof.records import DERIVED_FROM, Chunk
 from erasure_proof.stores.base import Store
 
-__all__ = ["Hit", "find"]
+__all__ = ["Hit", "find", "hits_for"]
 
 
 def find(profile: Profile, stores: Iterable[Store], *, provenance: bool = True) -> list[Hit]:
@@ -74,8 +74,15 @@ def find(profile: Profile, stores: Iterable[Store], *, provenance: bool = True) 
 
 def _direct_hits(location: str, chunk: Chunk, profile: Profile) -> list[Hit]:
     """Metadata and content hits for one chunk. All share one confidence (rule 009)."""
-    owner = owned_by(chunk, profile)
-    matches = find_in_text(chunk.text, profile)
+    return hits_for(location, chunk, owned_by(chunk, profile), find_in_text(chunk.text, profile))
+
+
+def hits_for(location: str, chunk: Chunk, owner: str | None, matches: Sequence[Match]) -> list[Hit]:
+    """Turn an owner-tag match and content matches into hits, applying rule 009.
+
+    Shared with the ingestion gate (suppress.py), which finds matches its own way but must
+    decide confidence exactly as Find does.
+    """
     if owner is None and not matches:
         return []
 

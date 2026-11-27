@@ -688,15 +688,129 @@ only touches the vector DB (the `baseline` command), so the real gap is wider.
 
 ---
 
+## 017 — Physical deletion: compact after every erasure; report what compaction can't reach
+
+**Status:** Proposed (2026-11-27). Built in `QdrantStore.compact()` / `snapshots()`
+(`stores/qdrant.py`, also on the semantic cache) and `pipeline.py`. Measured with
+`python -m benchmark physical` (`benchmark/physical.py`, results in
+`benchmark/results/physical.json`). Settles the open question "does Qdrant's delete physically
+remove data?".
+
+**The experiment** (Qdrant v1.20.2 in Docker, storage mounted on the host): a fresh collection of
+2,000 points plus one canary point with a random text and a random vector. Every file of the
+collection is searched for the canary's bytes at each stage. A positive control comes first: the
+bytes must be found *before* the delete, or a later "not found" proves nothing.
+
+| Stage | Segment files (text + vector) | Write-ahead log (text) |
+|---|---|---|
+| Before delete (control) | present | present |
+| Right after `delete` | **still present** | present |
+| After a flush | **still present** | present |
+| After the tool's `compact()` | gone | **still present** |
+| After 70 × 500 later point writes (WAL rotated) | gone | gone |
+| A snapshot taken before the delete | present | present |
+
+End to end on the 2,000-document dataset: after `erase_person` with compaction, the erased
+person's email is in no segment file. The full name is left in exactly the 3 chunks on the review
+list, which is correct (a human still has to decide them).
+
+**What it means:** a Qdrant delete only marks the point as deleted. The bytes stay until the vacuum
+optimizer rewrites the segment, and by default that needs 20% of a segment deleted (one person
+rarely is). The WAL keeps the original insert request until about 32 MB of later writes rotate it
+out, and snapshots are copies that no delete touches.
+
+**Your choices:**
+1. **Compact after every erasure, by default** (built). `compact()` lowers the vacuum thresholds,
+   waits for the optimizer, and restores the collection's own settings. It runs for every store
+   the run changed. A redaction counts, because an overwrite leaves the old version behind like
+   a delete. Cost: segment rewrites on the server, seconds for this dataset. *Alternative:* leave
+   it to Qdrant's own schedule and only report "logically deleted".
+2. **The WAL is reported, not forced.** The run prints that the original write stays in the WAL
+   until about `wal_capacity_mb` (32 MB) of later writes. *Alternatives:* (a) recommend a small
+   `wal_capacity_mb` in the README, so rotation is quick; (b) rebuild the collection (copy every
+   live point into a new one, delete the old directory). (b) is the only complete purge, but it
+   re-writes everything for one person.
+3. **Snapshots are listed, never deleted.** The run lists every snapshot that exists. Deleting
+   backups is the operator's call, and some are kept for legal reasons. The deletion report
+   (Phase 4) should say which snapshots predate the erasure.
+
+**Honest limits:** below Qdrant's files, the filesystem and the SSD can still hold freed blocks.
+That is out of scope, and it's the same for every database. The vector never showed up in the
+WAL in a form we could match, so the WAL result rests on the text needle.
+
+---
+
+## 018 — Re-ingestion: screen every upload against a hashed suppression list
+
+**Status:** Proposed (2026-11-27). Built in `src/erasure_proof/suppress.py`, `ingest.add()`, and
+the CLI (`index` screens; `erase --apply` adds the person to the list). Measured with
+`python -m benchmark reingest` (`benchmark/reingest.py`). Settles the open question "stopping
+re-ingested documents from bringing the person back".
+
+**The gate** applies Erase's rules (014) *before* indexing: tagged with an erased person's
+customer ID → blocked; a strong identifier → the mentions are redacted, the rest is indexed; a
+name only → indexed unchanged and listed for review (009). It uses Find's own confidence rule
+(`find.hits_for`), so the two can't drift apart.
+
+**The benchmark:** all 50 people erased, then the whole dataset is uploaded again, three ways.
+
+| Re-upload | No gate | Doc-hash block-list | Plain gate | Hashed gate |
+|---|---|---|---|---|
+| Identical, owner tags kept | 350/350 (100%) | 0/350 (0%) | 100/350 (29%) | 100/350 (29%) |
+| One line added, tags kept | 350/350 (100%) | **350/350 (100%)** | 100/350 (29%) | 100/350 (29%) |
+| One line added, no tags (raw files) | 350/350 (100%) | **350/350 (100%)** | 100/350 (29%) | 100/350 (29%) |
+
+Both gates: 0 namesake documents and 0 unrelated documents changed. The 100 that come back are
+all name-only mentions (surname only, nickname, typo and plain names without a strong
+identifier). They're the same ones Erase leaves for review, and the gate lists them for a human
+too. Review list: 96 documents (plain), 85 (hashed). Time for 2,000 documents × 50 people:
+plain ~65 s, hashed ~3.5 s.
+
+**What it shows:** a hash block-list is perfect for byte-identical copies and useless after a
+one-line edit. The gate doesn't care about edits.
+
+**Why keeping a suppression list is justified:** to keep honouring an erasure, the controller
+has to recognise the person when their data arrives again. GDPR Art. 17 and 5(1)(c) (data
+minimisation) together mean keeping the least that does that job. ICO guidance on suppression
+lists for direct marketing takes the same line: a minimal list of people who must not be
+contacted again is legitimate (from memory: find and cite the exact ICO page before the README
+quotes it). The list holds no document content, only what identifies the person.
+
+**Your choices:**
+1. **Hashed, not plain** (built as the default). The list holds only keyed HMAC-SHA256 tokens of
+   the normalised identifiers. The key sits in a separate file (`suppression.key`, git-ignored).
+   Nobody can read the list, or test a guess against it, without the key. Same leak numbers as
+   plain. Cost: the 11 typo'd name mentions don't reach the review list, since a hash has no
+   "one letter off". They are name-only, so they'd never be erased automatically anyway. It is
+   also about 20× faster, and it doesn't slow down as the list grows. *Alternative:* plain
+   profiles, with typo matching, but the list becomes a readable register of who asked to be
+   erased.
+2. **Redact at the gate, the same as Erase.** A raw re-upload of an owned ticket (no owner tag)
+   is redacted, not blocked, exactly as Erase would treat a mention. *Alternative:* block any
+   document with a strong identifier. Simpler, but a meeting note that mentions the person
+   would be lost entirely.
+3. **Where the key lives.** Built: beside the list, the simple default. Recommended for a real
+   deployment: a secrets manager or the DPO, so the people who can read the list can't use it.
+   This links to 005 (2b/2c), so decide the two together in Phase 4.
+4. **`erase --apply` adds the person to the list automatically** (`--no-suppress` to skip).
+   *Alternative:* a separate `suppress` command. An erasure that can quietly undo itself on the
+   next sync isn't finished, so automatic is the safer default.
+
+**Honest limits:** the hashed gate extracts candidates (emails, phone numbers, IBANs, runs of 2–5
+words) with patterns, so an unusual format it doesn't extract can't match. The gate only covers
+what goes through `index`/`add`; a file copied into the source folder by hand isn't screened
+until it's indexed.
+
+---
+
 ## Open questions
 
-- [ ] Does Qdrant's delete physically remove data, and when? Check segments, the write-ahead
-  log and snapshots. (Phase 3)
+- [x] Does Qdrant's delete physically remove data, and when? Measured 2026-11-27: not until
+  the segment is vacuumed; the WAL keeps it until rotation; snapshots keep it. See 017.
 - [x] spaCy or Presidio for German names? Tested 2026-11-26 on 367 planted mentions: same
   recall (97%), spaCy faster. See 012.
-- [ ] Stopping re-ingested documents from bringing the person back: a block-list of document
-  hashes won't match an edited re-upload. Option: run Find on ingestion against a suppression
-  list, and record why keeping that list is justified. (Phase 3)
+- [x] Stopping re-ingested documents from bringing the person back: built 2026-11-27 as a
+  gate against a hashed suppression list. A doc-hash list misses every edited re-upload. See 018.
 - [x] The semantic cache: invalidate entries by the source chunks they came from, not only by
   text match. Built 2026-11-26, see 013.
 - [ ] What does "nearby" (009) mean once long documents are chunked, especially semantically?

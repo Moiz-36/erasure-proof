@@ -8,5 +8,6 @@ __pycache__/
 # so the benchmark reproduces without Ollama (DECISIONS.md 010).
 data/qdrant/
 
-# Query log written by `erasure-proof ask`: real questions, may hold personal data.
+# Runtime data: the query log (real questions, may hold personal data), the suppression list
+# of erased people and its HMAC key. The key must never be committed (DECISIONS.md 018).
 data/runtime/
