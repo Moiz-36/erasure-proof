@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 
 from erasure_proof import erase
 from erasure_proof.embed import Embedder
-from erasure_proof.find import find
+from erasure_proof.find import anchored_docs, find
 from erasure_proof.profile import Profile
 from erasure_proof.stores.base import Store
 from erasure_proof.stores.qdrant import QdrantStore
@@ -89,8 +89,11 @@ def erase_person(
     With `compact` (the default), every changed store that supports it rewrites its files
     afterwards, so deleted and overwritten records leave the disk, not only the index (017).
 
-    `spread=False` turns off spreading by document in Find (019), only to measure the
-    difference. Verify always spreads, so it still flags what Find left.
+    Spreading by document (019): the doc_ids anchored by a strong identifier are remembered
+    across rounds and passed to Find and Verify. Round 1 redacts the header's email, so without
+    this a name-only sibling left over (a stale record, say) would look like any namesake in
+    round 2, and Verify would pass. `spread=False` turns spreading off in Find only, to measure
+    the difference; Verify still uses the remembered anchors and fails on what Find left.
     """
     t0 = time.perf_counter()
     lossless = [s.location for s in stores if getattr(s, "lossless_delete", False)]
@@ -99,8 +102,10 @@ def erase_person(
     touched: set[str] = set()
     approved: set[tuple[str, str]] = set()
     seen: set[tuple[str, str]] = set()
+    anchors: set[str] = set()  # doc_ids known to be the person's (019); no personal data
     for _ in range(max_rounds):
-        hits = find(profile, stores, spread=spread)
+        hits = find(profile, stores, spread=spread, anchors=anchors if spread else ())
+        anchors |= anchored_docs(hits)
         p = erase.plan(hits, lossless, approved)
         if reviewer is not None:
             records = {(h.location, h.chunk_id, h.doc_id) for h in p.review}
@@ -126,7 +131,9 @@ def erase_person(
                     yes.append(q.chunk_id)
             vectors.delete_chunks(yes)
             applied.deleted += [(vectors.location, c) for c in yes]
-        v = verify(profile, stores, vectors, embedder, old_vectors, touched, k, generator)
+        v = verify(
+            profile, stores, vectors, embedder, old_vectors, touched, k, generator, anchors=anchors
+        )
         run.rounds.append(Round(p, applied, v))
         if v.passed:
             break

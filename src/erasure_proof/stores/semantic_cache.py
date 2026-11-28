@@ -38,8 +38,17 @@ class SemanticCache:
     # loses nothing. Find makes every hit here high (DECISIONS.md 013.1).
     lossless_delete = True
 
-    def __init__(self, client: QdrantClient, collection: str = "semantic_cache") -> None:
+    def __init__(
+        self,
+        client: QdrantClient,
+        collection: str = "semantic_cache",
+        derived_location: str | None = None,
+    ) -> None:
         self._points = QdrantStore(client, collection)
+        # Where the chunk_ids in `derived_from` live ("qdrant:documents"). Find then resolves
+        # provenance against that store only, so another store reusing a chunk_id can't
+        # change an entry's confidence. None: any store with that chunk_id.
+        self.derived_location = derived_location
 
     @property
     def location(self) -> str:

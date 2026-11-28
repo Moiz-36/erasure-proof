@@ -23,7 +23,7 @@ Nothing here returns personal data: details are store locations, chunk IDs and r
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
@@ -91,8 +91,12 @@ def _worst(statuses: Sequence[Status]) -> Status:
     return "pass"
 
 
-def probe_identifiers(profile: Profile, stores: Sequence[Store]) -> tuple[Probe, int]:
-    hits = find(profile, stores)
+def probe_identifiers(
+    profile: Profile, stores: Sequence[Store], anchors: Collection[str] = ()
+) -> tuple[Probe, int]:
+    # `anchors`: documents known to be the person's from earlier rounds (019). Without them, a
+    # name left next to an already-redacted email looks like any namesake and passes.
+    hits = find(profile, stores, anchors=anchors)
     high = sorted({f"{h.location} {h.chunk_id}" for h in hits if h.confidence == "high"})
     review = len({(h.location, h.chunk_id) for h in hits if h.confidence == "review"})
     return Probe("identifiers", "fail" if high else "pass", len(stores), high), review
@@ -149,8 +153,9 @@ def verify(
     touched: set[str] | None = None,
     k: int = 5,
     generator: Generator | None = None,
+    anchors: Collection[str] = (),
 ) -> Verification:
-    ident, review = probe_identifiers(profile, stores)
+    ident, review = probe_identifiers(profile, stores, anchors)
     probes = [ident]
     if old_vectors:
         probes.append(probe_similarity(vectors, old_vectors, touched or set(), k))

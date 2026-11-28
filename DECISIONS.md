@@ -837,7 +837,7 @@ decoy (a namesake with their own email) and 200 staff-only filler notes. Ground 
 | Probe queries returning an identifying chunk | **71 / 150** | **0 / 150** |
 | Review load (chunks) | 110 | 10 (the decoys' tickets) |
 | Decoy and filler chunks changed | 0 | 0 |
-| Verify passed | 50 / 50 | 50 / 50 |
+| Verify passed | **0 / 50** (catches it) | 50 / 50 |
 
 The main dataset (one chunk per document) is unchanged: Find 71% high / 97% with review,
 0 wrong high hits, review load 96, the same as before.
@@ -845,10 +845,12 @@ The main dataset (one chunk per document) is unchanged: Find 71% high / 97% with
 **What it shows:**
 - Without spreading, the name-only paragraph of every long document survives, and nearly half of
   the probe queries still pull it back. Spreading takes both to zero, with no namesake touched.
-- **Verify passed in both rows.** Once the header is redacted, the email that anchored the
-  document is gone, so the leftover "Mr. X" is only a name, review, and the identifier probe
-  doesn't fail. Verify can't catch this afterwards. The rule has to act before the first
-  redaction, which is why it sits in Find.
+- **Once the header is redacted, the anchor is gone.** The leftover "Mr. X" is then only a
+  name, and a fresh Find or Verify sees a namesake. In the first version Verify passed in both
+  rows. Fixed after code review (2026-11-28): the pipeline remembers the anchored doc_ids
+  across rounds and hands them to Find and Verify (`anchors=`). Now Verify fails all 50
+  requests when Find doesn't spread, and a sibling missed in round 1 is still raised in round 2.
+  The anchors are doc_ids only, no personal data.
 - The tagged ticket was already fully deleted before 019: every chunk carries the owner tag, and
   `extend_to_documents` takes the rest of the document.
 
@@ -864,10 +866,18 @@ The main dataset (one chunk per document) is unchanged: Find 71% high / 97% with
    charged twice and wants the second payment refunded" stays. After the redaction nothing in
    that document links it to the person, and no probe query retrieves it. The README says so.
 
+**Namesakes in the same document (added after code review, 2026-11-28):** if a document uses
+both "Mr. Hernandez" and "Mrs. Hernandez", two people share the surname, so none of its
+salutation-only hits are spread: they stay in review for a human. Full-name and initial hits
+are still spread, because they carry the first name.
+
 **Honest limits:**
-- A document that names the person (with email) *and* a namesake (by name only) in another
-  paragraph would have the namesake's name redacted too. The dataset doesn't contain one.
-  Redacting a name costs little, and the step is in the report.
+- A lone "Mrs. Hernandez" next to Fred's email is still raised. The profile holds no gender on
+  purpose (008), so there is nothing to compare it with. A namesake named only by full name in
+  another paragraph is raised too. The dataset contains neither, and both steps are in the
+  report.
+- The ingestion gate spreads only within one upload call. A body paragraph uploaded without
+  its header is listed for review, not redacted.
 - Pronoun chunks of an untagged document are only de-linked, not deleted. If another copy of the
   ticket with the header survives somewhere Find can't see, the link is back.
 - The long documents are templates, and the paragraph splitter is the simplest chunker. A

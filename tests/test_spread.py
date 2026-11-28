@@ -74,3 +74,62 @@ def test_paragraph_split_keeps_owner_and_ids():
     assert [c.text for c in chunks] == ["Header", "Body one.", "Body two."]
     assert {c.owner_id for c in chunks} == {"P01"}
     assert to_chunks([doc])[0].text == doc["text"]  # default unchanged (004)
+
+
+# ---- review fixes (2026-11-28) ----
+
+
+def test_remembered_anchor_raises_sibling_after_header_is_redacted():
+    redacted_header = Chunk("t#0", "t", None, "From: [NAME] <[EMAIL]>")
+    store = ListStore([redacted_header, BODY])
+    assert _by_chunk(find(FRED, [store]))["t#1"].confidence == "review"  # anchor gone
+    hits = _by_chunk(find(FRED, [store], anchors={"t"}))
+    assert hits["t#1"].confidence == "high" and hits["t#1"].spread
+
+
+def test_verify_fails_on_a_name_left_in_a_remembered_document():
+    from erasure_proof.verify import probe_identifiers
+
+    store = ListStore([Chunk("t#0", "t", None, "From: [NAME] <[EMAIL]>"), BODY])
+    assert probe_identifiers(FRED, [store])[0].status == "pass"
+    assert probe_identifiers(FRED, [store], anchors={"t"})[0].status == "fail"
+
+
+def test_mixed_salutations_stay_in_review():
+    wife = Chunk("t#1", "t", None, "Mrs. Hernandez called back about the invoice.")
+    husband = Chunk("t#2", "t", None, "Mr. Hernandez confirmed the address.")
+    full = Chunk("t#3", "t", None, "Fred Hernandez signed the form.")
+    hits = _by_chunk(find(FRED, [ListStore([HEADER, wife, husband, full])]))
+    assert hits["t#1"].confidence == "review" and hits["t#2"].confidence == "review"
+    assert hits["t#3"].confidence == "high"  # not a salutation: the full name fits the header
+
+
+def test_lone_salutation_is_still_spread():
+    # The profile has no gender (008), so a single "Mrs." has nothing to disagree with.
+    wife = Chunk("t#1", "t", None, "Mrs. Hernandez called back about the invoice.")
+    assert _by_chunk(find(FRED, [ListStore([HEADER, wife])]))["t#1"].confidence == "high"
+
+
+def test_provenance_resolves_against_the_named_store():
+    from dataclasses import dataclass
+
+    @dataclass
+    class Cache(ListStore):
+        derived_location: str = "list:docs"
+
+    docs = ListStore([Chunk("d#0", "d", None, "Fred Hernandez joined.")], location="list:docs")
+    other = ListStore([Chunk("d#0", "x", None, "fred.hernandez@example.net")], location="list:x")
+    entry = Chunk("c1", "c1", None, "A: ok", {"derived_from": ["d#0"]})
+    hits = find(FRED, [docs, other, Cache([entry], location="list:cache")])
+    assert {h.chunk_id: h for h in hits if h.source == "derived"}["c1"].confidence == "review"
+
+
+def test_gate_overlap_check():
+    from erasure_proof.find.hits import Hit
+    from erasure_proof.suppress import _overlap
+
+    a = Hit("l", "c", "d", "content", "name", "r", (0, 13), "Mr. Hernandez", "high")
+    b = Hit("l", "c", "d", "content", "name", "r", (4, 20), "Hernandez Garcia", "review")
+    same = Hit("l", "c", "d", "content", "name", "r", (0, 13), "Mr. Hernandez", "review")
+    assert _overlap([a], [a, b])
+    assert not _overlap([a], [a, same])  # the same span twice is one redaction

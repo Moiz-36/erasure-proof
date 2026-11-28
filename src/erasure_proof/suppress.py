@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import Literal, Protocol
 
 from erasure_proof import erase
-from erasure_proof.find import hits_for, spread_by_document
+from erasure_proof.find import Hit, hits_for, spread_by_document
 from erasure_proof.find.content import _WORD, Match, find_in_text
 from erasure_proof.find.metadata import owned_by
 from erasure_proof.profile import (
@@ -289,6 +289,10 @@ def screen(chunks: Iterable[Chunk], gates: Sequence[Gate]) -> Screened:
     Hits are spread by document per person (019), so a name-only paragraph of an upload whose
     header has the person's email is redacted, not just listed. Spreading is per gate: one
     person's email never raises another person's name.
+
+    Spreading only sees this call's chunks. A body paragraph uploaded on its own, without the
+    header that anchors it, is indexed unchanged and listed for review, the same as any name-only
+    upload. Upload whole documents in one call to get the spread.
     """
     chunks = list(chunks)
     hits_by_chunk: list[list] = [[] for _ in chunks]  # by position: an upload may repeat an ID
@@ -312,7 +316,7 @@ def screen(chunks: Iterable[Chunk], gates: Sequence[Gate]) -> Screened:
             # Only the high hits: another person's name-only mention in the same chunk is
             # theirs to review, not to be redacted because someone else's email is nearby.
             high = [h for h in step.hits if h.confidence == "high"]
-            text = erase.redact(chunk.text, high)
+            text = None if _overlap(high, step.hits) else erase.redact(chunk.text, high)
             if text is None:  # two people's spans overlap: don't guess, keep it out
                 out.blocked.append(chunk.chunk_id)
             else:
@@ -325,6 +329,19 @@ def screen(chunks: Iterable[Chunk], gates: Sequence[Gate]) -> Screened:
         else:  # delete: an erased person owns it
             out.blocked.append(chunk.chunk_id)
     return out
+
+
+def _overlap(high: Sequence[Hit], every: Sequence[Hit]) -> bool:
+    """Does a span about to be redacted overlap a different span (another person's) at all?
+
+    A partial redaction would leave a broken piece of the other name in the index.
+    """
+    spans = {h.span for h in every if h.span}
+    return any(
+        a != b and a[0] < b[1] and b[0] < a[1]
+        for a in {h.span for h in high if h.span}
+        for b in spans
+    )
 
 
 __all__ = ["HashedGate", "ProfileGate", "Screened", "SuppressionList", "screen"]

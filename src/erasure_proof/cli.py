@@ -100,7 +100,11 @@ def ask(
     store = QdrantStore.connect(qdrant_url)
     vector = embedder.embed([question])[0]
 
-    semantic_cache = SemanticCache(store.client, cache_collection) if cache and answer else None
+    semantic_cache = (
+        SemanticCache(store.client, cache_collection, derived_location=store.location)
+        if cache and answer
+        else None
+    )
     if semantic_cache is not None:
         cached = semantic_cache.lookup(vector)
         if cached is not None:
@@ -205,7 +209,9 @@ def _stores(
     if not vectors.client.collection_exists(collection):
         raise typer.BadParameter(f"no collection {collection!r} at {qdrant_url}; run `index`")
     stores: list[Store] = [vectors]
-    semantic_cache = SemanticCache(vectors.client, cache_collection)
+    semantic_cache = SemanticCache(
+        vectors.client, cache_collection, derived_location=vectors.location
+    )
     if semantic_cache.exists():
         stores.append(semantic_cache)
     if query_log.exists():

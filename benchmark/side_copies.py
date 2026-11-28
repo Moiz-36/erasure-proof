@@ -229,7 +229,9 @@ def build(
         ts = (start + timedelta(minutes=17 * i)).isoformat()
         log.append(q.text, q.user_id, entry_id=q.entry_id, ts=ts)
 
-    cache = SemanticCache(vectors.client, collection=f"{vectors.collection}_cache")
+    cache = SemanticCache(
+        vectors.client, f"{vectors.collection}_cache", derived_location=vectors.location
+    )
     cache.recreate(embedder.dim)
     q_vectors = embedder.embed([q.text for q in queries])
 
