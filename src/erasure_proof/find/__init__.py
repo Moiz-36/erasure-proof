@@ -18,8 +18,12 @@ only holds copies that can be rebuilt from other stores. Dropping one of its rec
 costs a cache miss, not anyone's data, so a human review adds nothing and every hit there is
 high. In the report these count as "invalidated", not "erased".
 
-"Nearby" currently means "in the same chunk". Chunks are short (DECISIONS.md 004); once long
-documents are split, this becomes a character window.
+Spreading by document (DECISIONS.md 019): "nearby" in rule 009 means "in the same document",
+not only the same chunk. Once a long document is split, the header chunk with the email and the
+complaint chunk with only "Mr. Hernandez" are two chunks of one doc_id. When any chunk of a
+document has a high hit, the review hits in its sibling chunks (in any store, same doc_id) are
+raised to high and marked `spread=True`. A chunk with no identifier at all (only "he") has no
+hit to raise; that is measured, not hidden (`python -m benchmark long-docs`).
 """
 
 from __future__ import annotations
@@ -34,13 +38,18 @@ from erasure_proof.profile import Profile
 from erasure_proof.records import DERIVED_FROM, Chunk
 from erasure_proof.stores.base import Store
 
-__all__ = ["Hit", "find", "hits_for"]
+__all__ = ["Hit", "find", "hits_for", "spread_by_document"]
 
 
-def find(profile: Profile, stores: Iterable[Store], *, provenance: bool = True) -> list[Hit]:
+def find(
+    profile: Profile,
+    stores: Iterable[Store],
+    *,
+    provenance: bool = True,
+    spread: bool = True,
+) -> list[Hit]:
     stores = list(stores)  # iterated twice below
     hits: list[Hit] = []
-    confidence_of: dict[str, Confidence] = {}  # chunk_id -> confidence of its direct hits
     derived: list[tuple[str, Chunk]] = []  # (location, chunk) for records with sources
     lossless = {s.location for s in stores if getattr(s, "lossless_delete", False)}
 
@@ -48,10 +57,14 @@ def find(profile: Profile, stores: Iterable[Store], *, provenance: bool = True) 
         for chunk in store.iter_chunks():
             if provenance and chunk.metadata.get(DERIVED_FROM):
                 derived.append((store.location, chunk))
-            direct = _direct_hits(store.location, chunk, profile)
-            if direct:
-                hits += direct
-                confidence_of[chunk.chunk_id] = direct[0].confidence
+            hits += _direct_hits(store.location, chunk, profile)
+
+    if spread:
+        hits = spread_by_document(hits)
+    confidence_of: dict[str, Confidence] = {}  # chunk_id -> best confidence of its direct hits
+    for h in hits:
+        if confidence_of.get(h.chunk_id) != "high":
+            confidence_of[h.chunk_id] = h.confidence
 
     for location, chunk in derived:
         found = [confidence_of[s] for s in chunk.metadata[DERIVED_FROM] if s in confidence_of]
@@ -70,6 +83,22 @@ def find(profile: Profile, stores: Iterable[Store], *, provenance: bool = True) 
                 )
             )
     return [replace(h, confidence="high") if h.location in lossless else h for h in hits]
+
+
+def spread_by_document(hits: Sequence[Hit]) -> list[Hit]:
+    """Raise review hits to high when another chunk of the same document has a high hit (019).
+
+    The strong identifier in the header tells us which of two namesakes the document is about,
+    the same way it does inside one chunk (009). Derived hits are never used as anchors: a cache
+    entry's doc_id is its own, and provenance already carries confidence across.
+    """
+    anchored = {h.doc_id for h in hits if h.confidence == "high" and h.source != "derived"}
+    return [
+        replace(h, confidence="high", spread=True)
+        if h.confidence == "review" and h.doc_id in anchored
+        else h
+        for h in hits
+    ]
 
 
 def _direct_hits(location: str, chunk: Chunk, profile: Profile) -> list[Hit]:

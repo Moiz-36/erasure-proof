@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import Literal, Protocol
 
 from erasure_proof import erase
-from erasure_proof.find import hits_for
+from erasure_proof.find import hits_for, spread_by_document
 from erasure_proof.find.content import _WORD, Match, find_in_text
 from erasure_proof.find.metadata import owned_by
 from erasure_proof.profile import (
@@ -284,13 +284,22 @@ class Screened:
 
 
 def screen(chunks: Iterable[Chunk], gates: Sequence[Gate]) -> Screened:
-    """Apply Erase's rules (014) to incoming chunks, for every person on the list at once."""
+    """Apply Erase's rules (014) to incoming chunks, for every person on the list at once.
+
+    Hits are spread by document per person (019), so a name-only paragraph of an upload whose
+    header has the person's email is redacted, not just listed. Spreading is per gate: one
+    person's email never raises another person's name.
+    """
+    chunks = list(chunks)
+    hits_by_chunk: list[list] = [[] for _ in chunks]  # by position: an upload may repeat an ID
+    for g in gates:
+        per_chunk = [hits_for(LOCATION, c, g.owner(c), g.matches(c.text)) for c in chunks]
+        spread = iter(spread_by_document([h for hs in per_chunk for h in hs]))
+        for i, hs in enumerate(per_chunk):  # same order and length, so split it back up
+            hits_by_chunk[i] += [next(spread) for _ in hs]
+
     out = Screened()
-    for chunk in chunks:
-        hits = []
-        for g in gates:
-            owner, matches = g.owner(chunk), g.matches(chunk.text)
-            hits += hits_for(LOCATION, chunk, owner, matches)
+    for chunk, hits in zip(chunks, hits_by_chunk, strict=True):
         if not hits:
             out.index.append(chunk)
             continue
@@ -300,7 +309,10 @@ def screen(chunks: Iterable[Chunk], gates: Sequence[Gate]) -> Screened:
             out.index.append(chunk)
             out.review.append(chunk.chunk_id)
         elif step.action == "redact":
-            text = erase.redact(chunk.text, step.hits)
+            # Only the high hits: another person's name-only mention in the same chunk is
+            # theirs to review, not to be redacted because someone else's email is nearby.
+            high = [h for h in step.hits if h.confidence == "high"]
+            text = erase.redact(chunk.text, high)
             if text is None:  # two people's spans overlap: don't guess, keep it out
                 out.blocked.append(chunk.chunk_id)
             else:
@@ -308,6 +320,8 @@ def screen(chunks: Iterable[Chunk], gates: Sequence[Gate]) -> Screened:
                     Chunk(chunk.chunk_id, chunk.doc_id, chunk.owner_id, text, chunk.metadata)
                 )
                 out.redacted.append(chunk.chunk_id)
+                if len(high) < len(step.hits):
+                    out.review.append(chunk.chunk_id)
         else:  # delete: an erased person owns it
             out.blocked.append(chunk.chunk_id)
     return out

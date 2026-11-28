@@ -1,4 +1,4 @@
-"""Benchmark commands: `python -m benchmark generate | baseline | find | side | side-erase | physical | reingest | ner`."""
+"""Benchmark commands: `python -m benchmark generate | baseline | find | side | side-erase | physical | reingest | long-docs | ner`."""
 
 from __future__ import annotations
 
@@ -316,6 +316,36 @@ def reingest(
             typer.echo("  ".join("-" * w for w in widths))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps([r.to_dict() for r in results], indent=2), encoding="utf-8")
+    typer.echo(f"\nDetails -> {out}")
+
+
+@app.command("long-docs")
+def long_docs(
+    dataset_dir: Annotated[Path, typer.Option("--dataset")] = DEFAULT_DATASET,
+    qdrant_url: Annotated[str, typer.Option(envvar="QDRANT_URL")] = ":memory:",
+    out: Path = Path("benchmark/results/long_docs.json"),
+) -> None:
+    """Long documents, one chunk per paragraph: the tool with and without spreading (019)."""
+    from benchmark.long_docs import DOC_KINDS, KINDS, run
+
+    dataset = Dataset.load(dataset_dir)
+    embedder = SentenceTransformerEmbedder()
+    store = QdrantStore.connect(qdrant_url, collection="long_docs")
+    rows = [run(dataset, store, embedder, spread=s) for s in (False, True)]
+    for r in rows:
+        typer.echo(f"\n{r.strategy}  (identifiable / survives / total)")
+        for dk in DOC_KINDS:
+            cells = [r.cells[f"{dk}/{k}"] for k in KINDS]
+            parts = [f"{k}: {a}/{b}/{n}" for k, (a, b, n) in zip(KINDS, cells, strict=True)]
+            typer.echo(f"  {dk:<11}" + "   ".join(parts))
+        typer.echo(
+            f"  review left {r.review_left}, raised by spread {r.raised_by_spread}, "
+            f"complete {r.complete}/{len(dataset.planted)}, "
+            f"probe queries leaking {r.queries_leaking}/{r.queries}, "
+            f"decoy chunks touched {r.decoy_chunks_touched}, filler touched {r.filler_chunks_touched}"
+        )
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps([asdict(r) for r in rows], indent=2), encoding="utf-8")
     typer.echo(f"\nDetails -> {out}")
 
 

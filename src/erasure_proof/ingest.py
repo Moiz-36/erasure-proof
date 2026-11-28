@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -20,18 +21,36 @@ def load_documents(path: Path) -> list[dict[str, Any]]:
         return [json.loads(line) for line in f if line.strip()]
 
 
-def to_chunks(documents: Sequence[dict[str, Any]]) -> list[Chunk]:
-    # One chunk per document for now: the Phase 1 documents are short. See DECISIONS.md 004.
-    return [
-        Chunk(
-            chunk_id=f"{d['doc_id']}#0",
-            doc_id=d["doc_id"],
-            owner_id=d.get("owner_id"),
-            text=d["text"],
-            metadata={k: d[k] for k in _METADATA_FIELDS if k in d},
-        )
-        for d in documents
-    ]
+def to_chunks(documents: Sequence[dict[str, Any]], split: str = "none") -> list[Chunk]:
+    """Turn documents into chunks.
+
+    split="none"       one chunk per document, the default: the main dataset's documents are
+                       short (DECISIONS.md 004).
+    split="paragraph"  one chunk per paragraph (blank-line separated), `<doc_id>#<i>`. Every
+                       chunk keeps the document's owner tag, as a real loader would. Used to
+                       measure long documents (019).
+    """
+    if split not in ("none", "paragraph"):
+        raise ValueError(f"unknown split {split!r}")
+    out = []
+    for d in documents:
+        parts = [d["text"]] if split == "none" else _paragraphs(d["text"])
+        for i, text in enumerate(parts):
+            out.append(
+                Chunk(
+                    chunk_id=f"{d['doc_id']}#{i}",
+                    doc_id=d["doc_id"],
+                    owner_id=d.get("owner_id"),
+                    text=text,
+                    metadata={k: d[k] for k in _METADATA_FIELDS if k in d},
+                )
+            )
+    return out
+
+
+def _paragraphs(text: str) -> list[str]:
+    parts = [p.strip() for p in re.split(r"\n\s*\n", text)]
+    return [p for p in parts if p] or [text]
 
 
 def index(

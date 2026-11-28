@@ -76,6 +76,7 @@ def erase_person(
     max_rounds: int = MAX_ROUNDS,
     k: int = 5,
     compact: bool = True,
+    spread: bool = True,
 ) -> Run:
     """Erase one person. `vectors` is the store the RAG pipeline retrieves from (also in stores).
 
@@ -87,6 +88,9 @@ def erase_person(
 
     With `compact` (the default), every changed store that supports it rewrites its files
     afterwards, so deleted and overwritten records leave the disk, not only the index (017).
+
+    `spread=False` turns off spreading by document in Find (019), only to measure the
+    difference. Verify always spreads, so it still flags what Find left.
     """
     t0 = time.perf_counter()
     lossless = [s.location for s in stores if getattr(s, "lossless_delete", False)]
@@ -96,7 +100,7 @@ def erase_person(
     approved: set[tuple[str, str]] = set()
     seen: set[tuple[str, str]] = set()
     for _ in range(max_rounds):
-        hits = find(profile, stores)
+        hits = find(profile, stores, spread=spread)
         p = erase.plan(hits, lossless, approved)
         if reviewer is not None:
             records = {(h.location, h.chunk_id, h.doc_id) for h in p.review}

@@ -26,6 +26,9 @@ class Hit:
                  never written to the deletion report (DECISIONS.md 005). Empty for derived
                  hits: the record may hold the person's data without naming them.
     confidence   "high" -> Erase may act on it; "review" -> goes to the human review list
+    spread       True when the hit was "review" on its own and raised to high because another
+                 chunk of the same document had a high hit (DECISIONS.md 019). Kept so the
+                 report can say why a name-only mention was acted on.
     """
 
     location: str
@@ -37,3 +40,4 @@ class Hit:
     span: tuple[int, int] | None
     matched_text: str
     confidence: Confidence
+    spread: bool = False

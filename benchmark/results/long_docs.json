@@ -1,0 +1,146 @@
+[
+  {
+    "strategy": "tool, chunk only",
+    "cells": {
+      "ticket/header": [
+        0,
+        0,
+        50
+      ],
+      "ticket/name": [
+        0,
+        0,
+        50
+      ],
+      "ticket/pronoun": [
+        0,
+        0,
+        50
+      ],
+      "ticket/neutral": [
+        0,
+        0,
+        50
+      ],
+      "raw-ticket/header": [
+        0,
+        50,
+        50
+      ],
+      "raw-ticket/name": [
+        50,
+        50,
+        50
+      ],
+      "raw-ticket/pronoun": [
+        0,
+        50,
+        50
+      ],
+      "raw-ticket/neutral": [
+        0,
+        50,
+        50
+      ],
+      "note/header": [
+        0,
+        50,
+        50
+      ],
+      "note/name": [
+        50,
+        50,
+        50
+      ],
+      "note/pronoun": [
+        0,
+        50,
+        50
+      ],
+      "note/neutral": [
+        0,
+        50,
+        50
+      ]
+    },
+    "decoy_chunks_touched": 0,
+    "filler_chunks_touched": 0,
+    "review_left": 110,
+    "raised_by_spread": 0,
+    "queries": 150,
+    "complete": 50,
+    "queries_leaking": 71
+  },
+  {
+    "strategy": "tool, spread by doc_id",
+    "cells": {
+      "ticket/header": [
+        0,
+        0,
+        50
+      ],
+      "ticket/name": [
+        0,
+        0,
+        50
+      ],
+      "ticket/pronoun": [
+        0,
+        0,
+        50
+      ],
+      "ticket/neutral": [
+        0,
+        0,
+        50
+      ],
+      "raw-ticket/header": [
+        0,
+        50,
+        50
+      ],
+      "raw-ticket/name": [
+        0,
+        50,
+        50
+      ],
+      "raw-ticket/pronoun": [
+        0,
+        50,
+        50
+      ],
+      "raw-ticket/neutral": [
+        0,
+        50,
+        50
+      ],
+      "note/header": [
+        0,
+        50,
+        50
+      ],
+      "note/name": [
+        0,
+        50,
+        50
+      ],
+      "note/pronoun": [
+        0,
+        50,
+        50
+      ],
+      "note/neutral": [
+        0,
+        50,
+        50
+      ]
+    },
+    "decoy_chunks_touched": 0,
+    "filler_chunks_touched": 0,
+    "review_left": 10,
+    "raised_by_spread": 100,
+    "queries": 150,
+    "complete": 50,
+    "queries_leaking": 0
+  }
+]

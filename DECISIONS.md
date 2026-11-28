@@ -99,7 +99,7 @@ check before choosing 2b or 2c.
 
 ## 006 — The benchmark measures leaks against the ground truth, never the tool's own Verify
 
-**Status:** Decided for the benchmark (Phase 1); Verify design proposed (Phase 3)
+**Status:** Decided for the benchmark (Phase 1); Verify design decided in 015 (2026-11-28)
 
 **Decision:** `benchmark/measure.py` only uses the ground truth. An appearance leaks if its
 document is still stored and still contains a surface form of the person. A probe query leaks if
@@ -430,8 +430,8 @@ do better on German, at about 10x the memory.
 
 ## 013 — Side copies: source files, query log and semantic cache; cache entries found by provenance
 
-**Status:** Choice 1 decided (2026-11-26): the alternative, every cache hit is high. Choices 2
-and 3 still proposed. Built in `src/erasure_proof/stores/` (`files.py`,
+**Status:** Decided. Choice 1 (2026-11-26): the alternative, every cache hit is high. Choices 2
+and 3 (2026-11-28): 2 is settled by 019 (spread by doc_id), 3 as built. Built in `src/erasure_proof/stores/` (`files.py`,
 `query_log.py`, `semantic_cache.py`) and `find/__init__.py`. Measured with
 `python -m benchmark side` (`benchmark/side_copies.py`, results in
 `benchmark/results/side_copies.json`).
@@ -485,11 +485,11 @@ only say "this customer"):**
    about a namesake (questions like "What do we know about Fred Hernandez?" asked about the
    decoy). Dropping them means those questions get answered fresh, nothing is lost. The
    "0 wrong high hits" claim now holds for every store **except** the cache, and says so.
-2. **Source files have no owner tag** (built). A file whose only link to the person is the
+2. **Decided 2026-11-28, settled by 019.** **Source files have no owner tag** (built). A file whose only link to the person is the
    owner tag on its chunk lands in review. *Alternative:* link a file to its chunks by `doc_id`
    and inherit the chunk's confidence. That is the same "spread by doc_id" question as the
    chunking open question, so I'd decide it together with that in Phase 3.
-3. **The `find` CLI hides matched text by default** (built). The operator already knows the
+3. **Decided 2026-11-28: as built.** **The `find` CLI hides matched text by default** (built). The operator already knows the
    person, but terminal scrollback and screenshots are copies too. `--show-matches` turns it on.
 
 **Honest limits:** the cache answers are templates, not LLM output, so "half name the person"
@@ -602,7 +602,7 @@ unchanged (tool + review 3%).
 
 ## 015 — Verify: three probes, fail only on strong identifiers, max 3 rounds
 
-**Status:** 2 decided (2026-11-26); 1 and 3 still Proposed. Built in `src/erasure_proof/verify/`. Settles the Verify part
+**Status:** Decided. 2 on 2026-11-26; 1 and 3 on 2026-11-28 as recommended. Built in `src/erasure_proof/verify/`. Settles the Verify part
 of 006.
 
 | Probe | What it does | Fails when | Warns when |
@@ -620,12 +620,13 @@ can't see. The similarity probe is the one check that doesn't depend on matching
 benchmark's ground truth (006) stays the real measure.
 
 **Your choices:**
-1. **Similarity only warns, never fails.** A redacted near-copy is *supposed* to be close.
+1. **Decided 2026-11-28: warn only.** **Similarity only warns, never fails.** A redacted near-copy is *supposed* to be close.
    Failing on it would block every run with a forwarded ticket. *Alternative:* fail when the close
    chunk still has the person's name.
 2. **Decided (2026-11-26): keep 0.9 for now.** A guess. Measure it next: how many warns per request, and how many of those
    are real missed copies.
-3. **The answer check is off by default**, because gemma3:4b once said "I don't know" while the
+3. **Decided 2026-11-28: off by default; on in the benchmark, `--answers` documented in the
+   README.** **The answer check is off by default**, because gemma3:4b once said "I don't know" while the
    data was retrievable. 007 is now decided (llama3.1:8b), so the question is only whether to
    turn it on by default: it adds roughly 4 answers x 6 s = ~25 s per request.
 
@@ -690,7 +691,8 @@ only touches the vector DB (the `baseline` command), so the real gap is wider.
 
 ## 017 — Physical deletion: compact after every erasure; report what compaction can't reach
 
-**Status:** Proposed (2026-11-27). Built in `QdrantStore.compact()` / `snapshots()`
+**Status:** Decided (2026-11-28): 1 and 3 as built; 2 as built plus (a), the README recommends
+a small `wal_capacity_mb`. Built in `QdrantStore.compact()` / `snapshots()`
 (`stores/qdrant.py`, also on the semantic cache) and `pipeline.py`. Measured with
 `python -m benchmark physical` (`benchmark/physical.py`, results in
 `benchmark/results/physical.json`). Settles the open question "does Qdrant's delete physically
@@ -742,7 +744,8 @@ WAL in a form we could match, so the WAL result rests on the text needle.
 
 ## 018 — Re-ingestion: screen every upload against a hashed suppression list
 
-**Status:** Proposed (2026-11-27). Built in `src/erasure_proof/suppress.py`, `ingest.add()`, and
+**Status:** Decided (2026-11-28): 1, 2 and 4 as built; 3 moves to Phase 4, decided together
+with 005. Built in `src/erasure_proof/suppress.py`, `ingest.add()`, and
 the CLI (`index` screens; `erase --apply` adds the person to the list). Measured with
 `python -m benchmark reingest` (`benchmark/reingest.py`). Settles the open question "stopping
 re-ingested documents from bringing the person back".
@@ -803,6 +806,75 @@ until it's indexed.
 
 ---
 
+## 019 — "Nearby" means the same document: spread confidence by doc_id
+
+**Status:** Decided (2026-11-28). Built in `find.spread_by_document()` (`find/__init__.py`), used
+by Find and by the ingestion gate (`suppress.screen`, per person). Paragraph chunking for
+measuring: `ingest.to_chunks(split="paragraph")`. Measured with `python -m benchmark long-docs`
+(`benchmark/long_docs.py`, results in `benchmark/results/long_docs.json`). Settles the open
+question on long documents and 013.2.
+
+**The rule:** when any chunk of a document has a high hit (a strong identifier or the owner tag),
+every review hit in the other chunks of that document, in any store with the same doc_id, is
+raised to high and marked `spread=True`. Rule 009's reasoning, carried one level up: the email in
+the header says which of two namesakes the whole document is about, not only its own paragraph.
+Derived hits (cache entries) are never anchors. The gate spreads per person, so one person's email
+never raises another person's name.
+
+**The benchmark:** each of the 50 people gets three long documents of four paragraphs, one chunk
+per paragraph: header (full name + email), name only ("Mr. X"), pronoun only ("He was charged
+twice…"), neutral (order and shipping). The documents: their own ticket with owner tags, the same
+ticket uploaded without tags, a meeting note that mentions them. Controls: a long ticket per
+decoy (a namesake with their own email) and 200 staff-only filler notes. Ground truth per chunk.
+
+| Chunk (identifiable / still stored, of 50) | Chunk only | Spread by doc_id |
+|---|---|---|
+| Own ticket, tagged: all four chunks | 0 / 0 | 0 / 0 |
+| Raw ticket (no tags): name chunk | **50 / 50** | **0 / 50** (redacted) |
+| Raw ticket: pronoun and neutral chunks | 0 / 50 | 0 / 50 |
+| Meeting note: name chunk | **50 / 50** | **0 / 50** (redacted) |
+| Meeting note: pronoun and neutral chunks | 0 / 50 | 0 / 50 |
+| Probe queries returning an identifying chunk | **71 / 150** | **0 / 150** |
+| Review load (chunks) | 110 | 10 (the decoys' tickets) |
+| Decoy and filler chunks changed | 0 | 0 |
+| Verify passed | 50 / 50 | 50 / 50 |
+
+The main dataset (one chunk per document) is unchanged: Find 71% high / 97% with review,
+0 wrong high hits, review load 96, the same as before.
+
+**What it shows:**
+- Without spreading, the name-only paragraph of every long document survives, and nearly half of
+  the probe queries still pull it back. Spreading takes both to zero, with no namesake touched.
+- **Verify passed in both rows.** Once the header is redacted, the email that anchored the
+  document is gone, so the leftover "Mr. X" is only a name, review, and the identifier probe
+  doesn't fail. Verify can't catch this afterwards. The rule has to act before the first
+  redaction, which is why it sits in Find.
+- The tagged ticket was already fully deleted before 019: every chunk carries the owner tag, and
+  `extend_to_documents` takes the rest of the document.
+
+**Your choices (decided as recommended):**
+1. **Spread across every chunk of the document, in every store.** *Alternative:* a character
+   window around the strong identifier. A window would need a size, and a semantic chunker moves
+   the header arbitrarily far from the body.
+2. **Raise to high, don't delete the document.** A note that mentions the person keeps its
+   other paragraphs. *Alternative:* delete every chunk of any document with a high hit. Simpler,
+   and it would also remove the pronoun chunk, but it deletes meeting notes for one mention (the
+   collateral damage 014 avoids).
+3. **The pronoun residue is accepted and documented.** In a raw ticket without tags, "She was
+   charged twice and wants the second payment refunded" stays. After the redaction nothing in
+   that document links it to the person, and no probe query retrieves it. The README says so.
+
+**Honest limits:**
+- A document that names the person (with email) *and* a namesake (by name only) in another
+  paragraph would have the namesake's name redacted too. The dataset doesn't contain one.
+  Redacting a name costs little, and the step is in the report.
+- Pronoun chunks of an untagged document are only de-linked, not deleted. If another copy of the
+  ticket with the header survives somewhere Find can't see, the link is back.
+- The long documents are templates, and the paragraph splitter is the simplest chunker. A
+  semantic chunker changes where chunks start and end, not the rule.
+
+---
+
 ## Open questions
 
 - [x] Does Qdrant's delete physically remove data, and when? Measured 2026-11-27: not until
@@ -813,7 +885,7 @@ until it's indexed.
   gate against a hashed suppression list. A doc-hash list misses every edited re-upload. See 018.
 - [x] The semantic cache: invalidate entries by the source chunks they came from, not only by
   text match. Built 2026-11-26, see 013.
-- [ ] What does "nearby" (009) mean once long documents are chunked, especially semantically?
+- [x] Answered 2026-11-28, see 019: the same document. What does "nearby" (009) mean once long documents are chunked, especially semantically?
   A semantic chunker splits a document by topic, so the header chunk ("Customer: Fred
   Hernandez <fred@…>") and the complaint chunk ("He was charged twice…") get separated. The
   name-only chunk then drops to review, and a pronoun-only chunk has no identifier to match at
