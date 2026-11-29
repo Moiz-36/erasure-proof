@@ -166,7 +166,8 @@ truth stay the main measure (006), and the answer check comes on top of them.
 
 ## 008 — The person profile: strong vs weak variants, matched by key
 
-**Status:** Decided (2026-11-25). Built in `src/erasure_proof/profile.py`.
+**Status:** Decided (2026-11-25); choice 1 changed 2026-11-29 (optional gender, see below).
+Built in `src/erasure_proof/profile.py`.
 
 **Decision so far:**
 - Each variant is **strong** (email, phone, IBAN, customer ID: unique to one person) or
@@ -184,6 +185,15 @@ truth stay the main measure (006), and the answer check comes on top of them.
    erasure requester for extra personal data goes the wrong way under data minimisation, and
    salutations are weak, so a wrong-gender form can't trigger a delete on its own.
    *Alternative:* take an optional gender to cut false review items.
+   **Changed 2026-11-29: optional gender, `Profile.gender` ("f"/"m"), `--gender` in the CLI.**
+   Spreading (019) made it necessary: without it there is no way to tell Fred's "Mr. Hernandez"
+   from a relative's "Mrs. Hernandez" in the same ticket. It usually comes from the CRM record
+   (the salutation the company already writes letters with), so the requester isn't asked for
+   anything new. It **never narrows what Find looks for**: every salutation is still matched,
+   so a wrong salutation in the text is never missed. It only decides which salutations
+   spreading may raise. The hashed suppression list keeps it in the clear: "f" or "m" alone
+   identifies nobody. Leave it empty for anyone who doesn't use Mr./Ms.; the tool then falls
+   back to the mixed-salutation rule (019).
 2. **No surname on its own.** "Jones" alone would flag every Jones in the company. A surname
    counts only with a first name, an initial or a salutation. *Cost:* "talked to Jones today"
    is missed. Measure how often that happens once the LLM-paraphrased dataset exists.
@@ -839,6 +849,22 @@ decoy (a namesake with their own email) and 200 staff-only filler notes. Ground 
 | Decoy and filler chunks changed | 0 | 0 |
 | Verify passed | **0 / 50** (catches it) | 50 / 50 |
 
+**With gender (2026-11-29).** A fourth document per person: their untagged ticket where one
+paragraph is about a relative, named only by the other salutation ("Mrs. Hernandez also called;
+the joint account is in both names"). The table above was measured before it was added.
+
+| | Chunk only | Spread, no gender | Spread + gender |
+|---|---|---|---|
+| Person's own salutation left in the family ticket | 50 / 50 | 50 / 50 | **0 / 50** |
+| Relative's salutation redacted | 0 / 50 | 0 / 50 | **0 / 50** (in review) |
+| Probe queries returning an identifying chunk (all docs) | 71 / 150 | 14 / 150 | **0 / 150** |
+| Review load (chunks) | 210 | 110 | 60 (50 relatives, 10 decoys) |
+| Verify passed | 0 / 50 | 50 / 50 | 50 / 50 |
+
+Without gender, the family ticket has both "Mr." and "Mrs. Hernandez", so the mixed rule keeps
+both in review: safe, but Fred's own mention stays and 14 probe queries still find it. With
+gender, Fred's is redacted and the relative's goes to a human.
+
 The main dataset (one chunk per document) is unchanged: Find 71% high / 97% with review,
 0 wrong high hits, review load 96, the same as before.
 
@@ -872,10 +898,10 @@ salutation-only hits are spread: they stay in review for a human. Full-name and 
 are still spread, because they carry the first name.
 
 **Honest limits:**
-- A lone "Mrs. Hernandez" next to Fred's email is still raised. The profile holds no gender on
-  purpose (008), so there is nothing to compare it with. A namesake named only by full name in
-  another paragraph is raised too. The dataset contains neither, and both steps are in the
-  report.
+- Without a gender in the request, a lone "Mrs. Hernandez" next to Fred's email is still
+  raised. With it (008, changed 2026-11-29), it goes to review. A namesake named by full name
+  in another paragraph is raised either way. The dataset doesn't contain one, and the step is
+  in the report.
 - The ingestion gate spreads only within one upload call. A body paragraph uploaded without
   its header is listed for review, not redacted.
 - Pronoun chunks of an untagged document are only de-linked, not deleted. If another copy of the

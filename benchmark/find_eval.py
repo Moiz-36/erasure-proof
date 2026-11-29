@@ -30,6 +30,7 @@ def request_profile(p: Person) -> Profile:
         phones=[p.phone],
         ibans=[p.iban],
         customer_ids=[p.person_id],
+        gender=p.gender,  # from the CRM record, as a real request would have it (008)
     )
 
 

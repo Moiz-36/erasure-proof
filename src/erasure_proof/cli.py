@@ -140,6 +140,10 @@ def find_cmd(
     phone: Annotated[list[str] | None, typer.Option(help="Repeat for several.")] = None,
     iban: Annotated[list[str] | None, typer.Option(help="Repeat for several.")] = None,
     customer_id: Annotated[list[str] | None, typer.Option(help="Repeat for several.")] = None,
+    gender: Annotated[
+        str | None,
+        typer.Option(help="'f' or 'm', from the CRM. Keeps other-gender salutations in review."),
+    ] = None,
     qdrant_url: QdrantUrl = "http://localhost:6333",
     collection: Annotated[str, typer.Option(help="Qdrant collection with the chunks.")] = (
         "documents"
@@ -160,7 +164,7 @@ def find_cmd(
     (DECISIONS.md 009). Without --show-matches the output names where the person was found and
     by which rule, but not the text itself.
     """
-    profile = _profile(first_name, last_name, email, phone, iban, customer_id)
+    profile = _profile(first_name, last_name, email, phone, iban, customer_id, gender)
     _, stores = _stores(qdrant_url, collection, cache_collection, query_log, sources)
 
     hits = find(profile, stores)
@@ -183,7 +187,7 @@ def find_cmd(
     _print_hits(hits, [s.location for s in stores], show_matches)
 
 
-def _profile(first_name, last_name, email, phone, iban, customer_id) -> Profile:
+def _profile(first_name, last_name, email, phone, iban, customer_id, gender) -> Profile:
     try:
         return Profile(
             first_name=first_name,
@@ -192,6 +196,7 @@ def _profile(first_name, last_name, email, phone, iban, customer_id) -> Profile:
             phones=phone or [],
             ibans=iban or [],
             customer_ids=customer_id or [],
+            gender=gender,
         )
     except ValueError as e:
         raise typer.BadParameter(str(e)) from e
@@ -231,6 +236,10 @@ def erase_cmd(
     phone: Annotated[list[str] | None, typer.Option(help="Repeat for several.")] = None,
     iban: Annotated[list[str] | None, typer.Option(help="Repeat for several.")] = None,
     customer_id: Annotated[list[str] | None, typer.Option(help="Repeat for several.")] = None,
+    gender: Annotated[
+        str | None,
+        typer.Option(help="'f' or 'm', from the CRM. Keeps other-gender salutations in review."),
+    ] = None,
     apply: Annotated[
         bool, typer.Option("--apply", help="Actually erase. Without it, only the plan is shown.")
     ] = False,
@@ -261,7 +270,7 @@ def erase_cmd(
     from erasure_proof import erase as erase_mod
     from erasure_proof.pipeline import erase_person
 
-    profile = _profile(first_name, last_name, email, phone, iban, customer_id)
+    profile = _profile(first_name, last_name, email, phone, iban, customer_id, gender)
     vectors, stores = _stores(qdrant_url, collection, cache_collection, query_log, sources)
     lossless = [s.location for s in stores if getattr(s, "lossless_delete", False)]
 

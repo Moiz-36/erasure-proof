@@ -29,10 +29,10 @@ Two guards on spreading:
 - Anchors are remembered across rounds. Once the header's email is redacted, the document has
   no high hit left, so a sibling that wasn't erased in round 1 would fall back to review. The
   pipeline passes the doc_ids anchored so far as `anchors`, to Find and to Verify.
-- Salutations that disagree stay in review. If one document has both "Mr. Hernandez" and
-  "Mrs. Hernandez", two people share the surname, so none of its salutation-only hits are
-  raised. Without a second salutation there is nothing to disagree with: the profile holds no
-  gender on purpose (008), so a lone "Mrs. Hernandez" next to Fred's email is still raised.
+- Salutations that don't fit stay in review. With the profile's gender (008, optional), a
+  salutation of the other gender ("Mrs. Hernandez" in Fred's ticket) is never raised: likely a
+  relative, so a human decides. Without it, a document that uses both "Mr." and "Mrs.
+  Hernandez" keeps all its salutation-only hits in review, and a lone "Mrs." is still raised.
 """
 
 from __future__ import annotations
@@ -71,7 +71,7 @@ def find(
             hits += _direct_hits(store.location, chunk, profile)
 
     if spread:
-        hits = spread_by_document(hits, anchors)
+        hits = spread_by_document(hits, anchors, profile.gender)
     # Confidence of each hit record, by (location, chunk_id): two stores may reuse a chunk_id.
     confidence_of: dict[tuple[str, str], Confidence] = {}
     for h in hits:
@@ -130,12 +130,15 @@ def _salutation(h: Hit) -> str | None:
     return _SALUTATION_GENDER.get(h.matched_text.split()[0].rstrip(".").lower())
 
 
-def spread_by_document(hits: Sequence[Hit], anchors: Collection[str] = ()) -> list[Hit]:
+def spread_by_document(
+    hits: Sequence[Hit], anchors: Collection[str] = (), gender: str | None = None
+) -> list[Hit]:
     """Raise review hits to high when another chunk of the same document has a high hit (019).
 
     The strong identifier in the header tells us which of two namesakes the document is about,
     the same way it does inside one chunk (009). `anchors` adds doc_ids anchored in an earlier
-    round. Salutation hits in a document that uses both genders' salutations stay in review.
+    round. `gender` ("f"/"m"): salutations of the other gender stay in review. Without it,
+    salutation hits in a document that uses both genders' salutations stay in review.
     """
     anchored = anchored_docs(hits) | set(anchors)
     genders: dict[str, set[str]] = {}
@@ -148,7 +151,12 @@ def spread_by_document(hits: Sequence[Hit], anchors: Collection[str] = ()) -> li
     def raise_it(h: Hit) -> bool:
         if h.confidence != "review" or h.doc_id not in anchored:
             return False
-        return not (h.doc_id in mixed and _salutation(h))
+        g = _salutation(h)
+        if g is None:
+            return True
+        if gender is not None:
+            return g == gender
+        return h.doc_id not in mixed
 
     return [replace(h, confidence="high", spread=True) if raise_it(h) else h for h in hits]
 

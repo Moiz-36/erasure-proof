@@ -65,6 +65,9 @@ class Gate(Protocol):
 
     def matches(self, text: str) -> list[Match]: ...
 
+    @property
+    def gender(self) -> str | None: ...
+
 
 # ---- plain: the profile itself ------------------------------------------------------------
 
@@ -72,6 +75,10 @@ class Gate(Protocol):
 @dataclass
 class ProfileGate:
     profile: Profile
+
+    @property
+    def gender(self) -> str | None:
+        return self.profile.gender
 
     def owner(self, chunk: Chunk) -> str | None:
         return owned_by(chunk, self.profile)
@@ -116,6 +123,7 @@ def tokens_for(profile: Profile, key: bytes) -> dict[str, list[str]]:
 class HashedGate:
     tokens: dict[str, set[str]]
     key: bytes
+    gender: str | None = None  # kept in the clear: "f"/"m" alone identifies nobody (008)
 
     def _has(self, kind: str, normalised: str) -> bool:
         return token(self.key, kind, normalised) in self.tokens.get(kind, ())
@@ -212,6 +220,7 @@ class Entry:
     added: str
     profile: dict | None = None  # plain
     tokens: dict[str, list[str]] = field(default_factory=dict)  # hashed
+    gender: str | None = None  # hashed mode: lets the gate spread like Find (019)
 
 
 class SuppressionList:
@@ -238,10 +247,19 @@ class SuppressionList:
     def add(self, profile: Profile, mode: Mode = "hashed") -> Entry:
         added = datetime.now(UTC).date().isoformat()
         if mode == "plain":
-            fields = ("first_name", "last_name", "emails", "phones", "ibans", "customer_ids")
+            fields = (
+                "first_name",
+                "last_name",
+                "emails",
+                "phones",
+                "ibans",
+                "customer_ids",
+                "gender",
+            )
             entry = Entry("plain", added, profile={f: getattr(profile, f) for f in fields})
         else:
-            entry = Entry("hashed", added, tokens=tokens_for(profile, self._key(create=True)))
+            tokens = tokens_for(profile, self._key(create=True))
+            entry = Entry("hashed", added, tokens=tokens, gender=profile.gender)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(asdict(entry), ensure_ascii=False) + "\n")
@@ -263,7 +281,7 @@ class SuppressionList:
             key = key or self._key(create=False)
             if key is None:
                 raise RuntimeError(f"{self.key_path} is missing: hashed entries can't be checked")
-            out.append(HashedGate({k: set(v) for k, v in e.tokens.items()}, key))
+            out.append(HashedGate({k: set(v) for k, v in e.tokens.items()}, key, e.gender))
         return out
 
     def __len__(self) -> int:
@@ -298,7 +316,8 @@ def screen(chunks: Iterable[Chunk], gates: Sequence[Gate]) -> Screened:
     hits_by_chunk: list[list] = [[] for _ in chunks]  # by position: an upload may repeat an ID
     for g in gates:
         per_chunk = [hits_for(LOCATION, c, g.owner(c), g.matches(c.text)) for c in chunks]
-        spread = iter(spread_by_document([h for hs in per_chunk for h in hs]))
+        flat = [h for hs in per_chunk for h in hs]
+        spread = iter(spread_by_document(flat, gender=g.gender))
         for i, hs in enumerate(per_chunk):  # same order and length, so split it back up
             hits_by_chunk[i] += [next(spread) for _ in hs]
 

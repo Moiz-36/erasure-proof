@@ -133,3 +133,42 @@ def test_gate_overlap_check():
     same = Hit("l", "c", "d", "content", "name", "r", (0, 13), "Mr. Hernandez", "review")
     assert _overlap([a], [a, b])
     assert not _overlap([a], [a, same])  # the same span twice is one redaction
+
+
+# ---- optional gender (008, changed 2026-11-29) ----
+
+FRED_M = Profile(
+    first_name="Fred",
+    last_name="Hernandez",
+    emails=["fred.hernandez@example.net"],
+    gender="m",
+)
+
+
+def test_gender_keeps_other_salutation_in_review():
+    wife = Chunk("t#1", "t", None, "Mrs. Hernandez called back about the invoice.")
+    husband = Chunk("t#2", "t", None, "Mr. Hernandez confirmed the address.")
+    hits = _by_chunk(find(FRED_M, [ListStore([HEADER, wife, husband])]))
+    assert hits["t#1"].confidence == "review"  # likely a relative: a human decides
+    assert hits["t#2"].confidence == "high"  # fits, even though the document is mixed
+
+
+def test_gender_never_narrows_what_is_found():
+    wife = Chunk("w#0", "w", None, "Mrs. Hernandez called.")
+    assert "w#0" in _by_chunk(find(FRED_M, [ListStore([wife])]))
+
+
+def test_gender_is_validated():
+    with pytest.raises(ValueError):
+        Profile(last_name="Hernandez", gender="x")
+
+
+def test_hashed_gate_uses_stored_gender(tmp_path):
+    from erasure_proof.suppress import SuppressionList
+
+    sl = SuppressionList(tmp_path / "list.jsonl")
+    sl.add(FRED_M)
+    wife = Chunk("t#1", "t", None, "Mrs. Hernandez called back.")
+    s = screen([HEADER, wife], sl.gates())
+    assert s.review == ["t#1"]
+    assert {c.chunk_id: c.text for c in s.index}["t#1"] == wife.text

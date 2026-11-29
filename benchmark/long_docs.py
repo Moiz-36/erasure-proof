@@ -13,6 +13,9 @@ Documents:
   ticket      the person's own ticket, every chunk tagged with their customer ID
   raw-ticket  the same ticket uploaded without tags (a raw file, an email import)
   note        a meeting note that mentions the person (not theirs: redact, don't delete)
+  family      the person's untagged ticket where one paragraph is about a relative, named only
+              by the other-gender salutation ("Mrs. Hernandez" in Fred's ticket). That
+              paragraph is nobody planted: it must stay, or at most go to review (008, 019).
 
 Controls: a long ticket of each decoy (a namesake with their own email), and filler notes with
 staff only. Neither may be touched.
@@ -27,7 +30,7 @@ from __future__ import annotations
 
 import random
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 
 from benchmark.dataset import Dataset, Person
 from benchmark.find_eval import request_profile
@@ -39,7 +42,7 @@ from erasure_proof.pipeline import erase_person
 from erasure_proof.stores.qdrant import QdrantStore
 
 KINDS = ("header", "name", "pronoun", "neutral")
-DOC_KINDS = ("ticket", "raw-ticket", "note")
+DOC_KINDS = ("ticket", "raw-ticket", "note", "family")
 
 _TEXT = {
     "en": {
@@ -50,6 +53,7 @@ _TEXT = {
         "pronoun": "{He} was charged twice and wants the second payment refunded.",
         "neutral": "Order {order} shipped from the Leipzig warehouse on {day} March.",
         "filler": "Support sync. {staff} reviewed the backlog; release {day}.2 goes out Friday.",
+        "relative": "{other} also called; the joint account is in both names.",
     },
     "de": {
         "header": "Von: {full} <{email}>\nBetreff: Rechnung {order}",
@@ -59,6 +63,7 @@ _TEXT = {
         "pronoun": "{He} wurde doppelt belastet und möchte die zweite Zahlung zurück.",
         "neutral": "Bestellung {order} ging am {day}. März aus dem Lager Leipzig raus.",
         "filler": "Support-Runde. {staff} hat den Rückstand geprüft; Release {day}.2 am Freitag.",
+        "relative": "{other} hat auch angerufen; das Gemeinschaftskonto läuft auf beide Namen.",
     },
 }
 _HE = {("en", "f"): "She", ("en", "m"): "He", ("de", "f"): "Sie", ("de", "m"): "Er"}
@@ -121,6 +126,12 @@ def build(
         add(f"long-{n}-raw", None, p.lang, p, "raw-ticket", paragraphs(p, note=False))
         staff = rng.choice(dataset.staff).person_id
         add(f"long-{n}-note", staff, p.lang, p, "note", paragraphs(p, note=True))
+        other = {"f": "m", "m": "f"}[p.gender]
+        relative = Person(**{**asdict(p), "gender": other})  # same surname, other salutation
+        family = paragraphs(p, note=False)[:2] + [
+            ("relative", _TEXT[p.lang]["relative"].format(other=relative.salutation(p.lang)), [])
+        ]
+        add(f"long-{n}-family", None, p.lang, p, "family", family)
     for d in (p for p in dataset.people if p.is_decoy):
         add(
             f"long-{d.person_id}-ticket", d.person_id, d.lang, d, "decoy", paragraphs(d, note=False)
@@ -139,6 +150,7 @@ class Row:
     # (doc_kind, kind) -> [identifiable, survives, total]
     cells: dict[str, list[int]] = field(default_factory=dict)
     decoy_chunks_touched: int = 0
+    relative_chunks_touched: int = 0  # other-gender salutation in the person's ticket
     filler_chunks_touched: int = 0
     review_left: int = 0
     raised_by_spread: int = 0
@@ -147,15 +159,28 @@ class Row:
     queries_leaking: int = 0  # probe queries returning a chunk that still identifies the person
 
 
-def run(dataset: Dataset, store: QdrantStore, embedder: Embedder, spread: bool, k: int = 5) -> Row:
+def run(
+    dataset: Dataset,
+    store: QdrantStore,
+    embedder: Embedder,
+    spread: bool,
+    gender: bool = True,
+    k: int = 5,
+) -> Row:
+    """One row. `gender`: the request includes the person's gender, as from a CRM (008)."""
     docs, truth = build(dataset)
     chunks = to_chunks(docs, split="paragraph")
     original = {c.chunk_id: c.text for c in chunks}
     index(store, embedder, chunks)
 
-    row = Row("tool, spread by doc_id" if spread else "tool, chunk only")
+    name = "tool, chunk only"
+    if spread:
+        name = "tool, spread by doc_id" + ("" if gender else ", no gender")
+    row = Row(name)
     for p in dataset.planted:
         profile = request_profile(p)
+        if not gender:
+            profile = replace(profile, gender=None)
         if spread:
             row.raised_by_spread += len({h.chunk_id for h in find(profile, [store]) if h.spread})
         r = erase_person(profile, [store], store, embedder, spread=spread)
@@ -166,6 +191,9 @@ def run(dataset: Dataset, store: QdrantStore, embedder: Embedder, spread: bool, 
     cells: dict[str, Counter] = {}
     for t in truth:
         text = remaining.get(t.chunk_id)
+        if t.kind == "relative":
+            row.relative_chunks_touched += text != original[t.chunk_id]
+            continue
         if t.doc_kind in ("decoy", "filler"):
             touched = text != original[t.chunk_id]
             if t.doc_kind == "decoy":

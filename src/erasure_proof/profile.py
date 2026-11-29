@@ -142,6 +142,11 @@ class Profile:
     phones: list[str] = field(default_factory=list)
     ibans: list[str] = field(default_factory=list)
     customer_ids: list[str] = field(default_factory=list)
+    # "f" or "m": which salutation the person uses, usually from the CRM record. Optional
+    # (DECISIONS.md 008, changed 2026-11-29). It never narrows what Find looks for, every
+    # salutation is still matched; it only stops a wrong-gender salutation ("Mrs. Hernandez"
+    # in Fred's ticket, likely a relative) from being raised by spreading (019).
+    gender: str | None = None
     variants: list[Variant] = field(init=False)
 
     def __post_init__(self) -> None:
@@ -150,6 +155,8 @@ class Profile:
         if self.first_name and not self.last_name:
             # A first name alone matches far too many people to be a useful identifier.
             raise ValueError("first_name needs last_name")
+        if self.gender not in (None, "f", "m"):
+            raise ValueError("gender must be 'f', 'm' or None")
         self.variants = self._build_variants()
 
     # -- variant generation --

@@ -331,18 +331,24 @@ def long_docs(
     dataset = Dataset.load(dataset_dir)
     embedder = SentenceTransformerEmbedder()
     store = QdrantStore.connect(qdrant_url, collection="long_docs")
-    rows = [run(dataset, store, embedder, spread=s) for s in (False, True)]
+    rows = [
+        run(dataset, store, embedder, spread=False),
+        run(dataset, store, embedder, spread=True, gender=False),
+        run(dataset, store, embedder, spread=True),
+    ]
     for r in rows:
         typer.echo(f"\n{r.strategy}  (identifiable / survives / total)")
         for dk in DOC_KINDS:
-            cells = [r.cells[f"{dk}/{k}"] for k in KINDS]
-            parts = [f"{k}: {a}/{b}/{n}" for k, (a, b, n) in zip(KINDS, cells, strict=True)]
+            cells = [(k, r.cells[f"{dk}/{k}"]) for k in KINDS if f"{dk}/{k}" in r.cells]
+            parts = [f"{k}: {a}/{b}/{n}" for k, (a, b, n) in cells]
             typer.echo(f"  {dk:<11}" + "   ".join(parts))
         typer.echo(
             f"  review left {r.review_left}, raised by spread {r.raised_by_spread}, "
             f"complete {r.complete}/{len(dataset.planted)}, "
             f"probe queries leaking {r.queries_leaking}/{r.queries}, "
-            f"decoy chunks touched {r.decoy_chunks_touched}, filler touched {r.filler_chunks_touched}"
+            f"decoy chunks touched {r.decoy_chunks_touched}, "
+            f"relative chunks touched {r.relative_chunks_touched}, "
+            f"filler touched {r.filler_chunks_touched}"
         )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps([asdict(r) for r in rows], indent=2), encoding="utf-8")
