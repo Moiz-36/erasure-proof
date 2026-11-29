@@ -29,6 +29,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
 import re
 import secrets
 from collections.abc import Iterable, Sequence
@@ -221,28 +222,75 @@ class Entry:
     profile: dict | None = None  # plain
     tokens: dict[str, list[str]] = field(default_factory=dict)  # hashed
     gender: str | None = None  # hashed mode: lets the gate spread like Find (019)
+    # Which key made the tokens (hashed mode). None: an entry from before key versions, made
+    # with version "1".
+    key_version: str | None = None
+
+
+KEYS_ENV = "ERASURE_PROOF_SUPPRESSION_KEYS"
 
 
 class SuppressionList:
-    """A JSONL file of erased people, plus (hashed mode) a key file kept next to it.
+    """A JSONL file of erased people, plus (hashed mode) a versioned key ring.
 
-    The key belongs somewhere the list's readers can't reach (a secrets manager, the DPO).
-    Keeping it beside the list is the simple default, not the recommendation.
+    This list is pseudonymous personal data: it exists only so an erasure stays honoured, and
+    holds the minimum needed for that (keyed tokens, an optional "f"/"m"). DECISIONS.md 018.
+
+    Keys (018.3, decided 2026-11-29): the company's secret store, read at runtime, separate from
+    the report's content-hash key (005). Set `ERASURE_PROOF_SUPPRESSION_KEYS` to
+    "1:<hex>,2:<hex>". Without it, a key file next to the list is used (the local default).
+
+    Rotation is not the usual kind. A rotated key would mean re-hashing every entry, and the
+    identifiers are gone: that was the point. So every entry records its `key_version`, old
+    versions are kept for matching, and new entries use the newest. A lost old key means its
+    entries can't be matched any more; the README says so.
     """
 
     def __init__(self, path: Path, key_path: Path | None = None) -> None:
         self.path = Path(path)
         self.key_path = Path(key_path) if key_path else self.path.with_suffix(".key")
 
-    def _key(self, create: bool) -> bytes | None:
-        if self.key_path.exists():
-            return bytes.fromhex(self.key_path.read_text(encoding="utf-8").strip())
-        if not create:
-            return None
+    def keys(self) -> dict[str, bytes]:
+        """Every key version, from the environment or else the key file. Empty if none yet."""
+        raw = os.environ.get(KEYS_ENV)
+        if raw:
+            pairs = (item.split(":", 1) for item in raw.split(",") if item.strip())
+            return {v.strip(): bytes.fromhex(k.strip()) for v, k in pairs}
+        if not self.key_path.exists():
+            return {}
+        text = self.key_path.read_text(encoding="utf-8").strip()
+        if not text.startswith("{"):  # a key file from before versions: one bare hex key
+            return {"1": bytes.fromhex(text)}
+        return {v: bytes.fromhex(k) for v, k in json.loads(text).items()}
+
+    def _newest(self, create: bool) -> tuple[str, bytes] | None:
+        keys = self.keys()
+        if not keys:
+            if not create:
+                return None
+            keys = self._write_new_key({})
+        version = max(keys, key=int)
+        return version, keys[version]
+
+    def rotate_key(self) -> str:
+        """Add a new key version for new entries; old versions stay for matching. Key file only."""
+        if os.environ.get(KEYS_ENV):
+            raise RuntimeError(
+                f"keys come from {KEYS_ENV}: add the new version in the secret store"
+            )
+        keys = self._write_new_key(self.keys())
+        return max(keys, key=int)
+
+    def _write_new_key(self, keys: dict[str, bytes]) -> dict[str, bytes]:
+        if os.environ.get(KEYS_ENV):
+            raise RuntimeError(f"{KEYS_ENV} is set but empty")
+        version = str(max(map(int, keys), default=0) + 1)
+        keys = {**keys, version: secrets.token_bytes(32)}
         self.key_path.parent.mkdir(parents=True, exist_ok=True)
-        key = secrets.token_bytes(32)
-        self.key_path.write_text(key.hex(), encoding="utf-8")
-        return key
+        self.key_path.write_text(
+            json.dumps({v: k.hex() for v, k in keys.items()}, indent=2), encoding="utf-8"
+        )
+        return keys
 
     def add(self, profile: Profile, mode: Mode = "hashed") -> Entry:
         added = datetime.now(UTC).date().isoformat()
@@ -258,8 +306,11 @@ class SuppressionList:
             )
             entry = Entry("plain", added, profile={f: getattr(profile, f) for f in fields})
         else:
-            tokens = tokens_for(profile, self._key(create=True))
-            entry = Entry("hashed", added, tokens=tokens, gender=profile.gender)
+            version, key = self._newest(create=True)
+            tokens = tokens_for(profile, key)
+            entry = Entry(
+                "hashed", added, tokens=tokens, gender=profile.gender, key_version=version
+            )
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(asdict(entry), ensure_ascii=False) + "\n")
@@ -273,15 +324,20 @@ class SuppressionList:
 
     def gates(self) -> list[Gate]:
         out: list[Gate] = []
-        key = None
+        keys: dict[str, bytes] | None = None
         for e in self.entries():
             if e.mode == "plain":
                 out.append(ProfileGate(Profile(**e.profile)))
                 continue
-            key = key or self._key(create=False)
-            if key is None:
-                raise RuntimeError(f"{self.key_path} is missing: hashed entries can't be checked")
-            out.append(HashedGate({k: set(v) for k, v in e.tokens.items()}, key, e.gender))
+            keys = self.keys() if keys is None else keys
+            version = e.key_version or "1"
+            if version not in keys:
+                raise RuntimeError(
+                    f"suppression key version {version} is missing: its entries can't be checked"
+                )
+            out.append(
+                HashedGate({k: set(v) for k, v in e.tokens.items()}, keys[version], e.gender)
+            )
         return out
 
     def __len__(self) -> int:

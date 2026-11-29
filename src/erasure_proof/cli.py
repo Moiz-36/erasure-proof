@@ -246,6 +246,12 @@ def erase_cmd(
     answers: Annotated[
         bool, typer.Option(help="Also check generated answers in the retrieval probe (Ollama).")
     ] = False,
+    names: Annotated[
+        bool,
+        typer.Option(
+            help="Independent names probe with spaCy (needs `uv sync --group ner`). See 012."
+        ),
+    ] = False,
     model: Annotated[str, typer.Option(envvar="OLLAMA_MODEL")] = DEFAULT_MODEL,
     ollama_url: Annotated[str, typer.Option(envvar="OLLAMA_URL")] = DEFAULT_OLLAMA_URL,
     qdrant_url: QdrantUrl = "http://localhost:6333",
@@ -289,7 +295,22 @@ def erase_cmd(
             generator.check()  # before anything is deleted
         except RuntimeError as e:
             raise typer.BadParameter(str(e), param_hint="--ollama-url") from e
-    run = erase_person(profile, stores, vectors, SentenceTransformerEmbedder(), generator=generator)
+    recogniser = None
+    if names:
+        try:
+            from erasure_proof.verify.names import SpacyNames
+
+            recogniser = SpacyNames()
+        except (ImportError, OSError) as e:
+            raise typer.BadParameter(f"--names needs spaCy and its models: {e}") from e
+    run = erase_person(
+        profile,
+        stores,
+        vectors,
+        SentenceTransformerEmbedder(),
+        generator=generator,
+        names=recogniser,
+    )
     for i, r in enumerate(run.rounds, 1):
         typer.echo(f"\n== Round {i}")
         _print_plan(r.plan)
@@ -319,6 +340,18 @@ def erase_cmd(
 
         SuppressionList(suppression).add(profile)
         typer.echo(f"  Added to the suppression list ({suppression}): re-uploads are screened.")
+
+
+@app.command("rotate-suppression-key")
+def rotate_suppression_key(suppression: SuppressionPath = DEFAULT_SUPPRESSION) -> None:
+    """Start a new suppression key version. Old versions stay: their entries can't be re-hashed."""
+    from erasure_proof.suppress import SuppressionList
+
+    try:
+        version = SuppressionList(suppression).rotate_key()
+    except RuntimeError as e:
+        raise typer.BadParameter(str(e)) from e
+    typer.echo(f"New entries now use key version {version}; older versions are kept for matching.")
 
 
 def _print_plan(p) -> None:

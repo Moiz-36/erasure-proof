@@ -14,6 +14,10 @@ fails (the gate); warnings go to the human review list next to Find's review hit
                must not contain a strong identifier (fail) and should not contain a name form
                (warn: could be a namesake).
 
+  names        (optional, 012.3c) a name recogniser (spaCy) reads the retrieval probe's outputs
+               again, independently of Find: the person's surname in a PERSON span plus a
+               strong identifier is a fail, the name alone a warn. See verify/names.py.
+
 Honest limit: identifiers and retrieval use Find's matcher, so they share its blind spots. A
 surname-only mention Find skipped is skipped here too. The similarity probe and the
 benchmark's ground truth (006) are what catch that, not Verify's own matcher.
@@ -34,6 +38,7 @@ from erasure_proof.profile import Profile
 from erasure_proof.records import Chunk
 from erasure_proof.stores.base import Store
 from erasure_proof.stores.qdrant import QdrantStore
+from erasure_proof.verify.names import Recogniser, probe_names
 
 Status = Literal["pass", "warn", "fail"]
 SIMILARITY_THRESHOLD = 0.9
@@ -125,19 +130,29 @@ def probe_retrieval(
     embedder: Embedder,
     k: int = 5,
     generator: Generator | None = None,
+    outputs: list[tuple[str, str, str, str]] | None = None,
 ) -> Probe:
+    """`outputs`, if given, collects (label, text, lang, asked) of everything the probe got
+    back, for the names probe to look at a second time."""
     qs = questions(profile)
     statuses: list[Status] = []
     details: list[str] = []
     for n, (q, vector) in enumerate(zip(qs, embedder.embed(qs), strict=True), 1):
         chunks = [c for c, _ in vectors.search(vector, k)]
         for c in chunks:
+            if outputs is not None:
+                lang = c.metadata.get("lang", "en")
+                outputs.append((f"question {n} retrieves {c.chunk_id}", c.text, lang, ""))
             s = _grade(c.text, profile)
             statuses.append(s)
             if s != "pass":
                 details.append(f"{s}: question {n} retrieves {c.chunk_id}")
         if generator is not None:
-            s = _grade(generator.answer(q, chunks), profile, asked=q)
+            answer = generator.answer(q, chunks)
+            if outputs is not None:
+                lang = "de" if "über" in q else "en"
+                outputs.append((f"answer to question {n}", answer, lang, q))
+            s = _grade(answer, profile, asked=q)
             statuses.append(s)
             if s != "pass":
                 details.append(f"{s}: answer to question {n}")
@@ -154,10 +169,15 @@ def verify(
     k: int = 5,
     generator: Generator | None = None,
     anchors: Collection[str] = (),
+    names: Recogniser | None = None,
 ) -> Verification:
+    """`names`: a name recogniser (verify.names.SpacyNames) for the independent names probe."""
     ident, review = probe_identifiers(profile, stores, anchors)
     probes = [ident]
     if old_vectors:
         probes.append(probe_similarity(vectors, old_vectors, touched or set(), k))
-    probes.append(probe_retrieval(profile, vectors, embedder, k, generator))
+    outputs: list[tuple[str, str, str, str]] | None = [] if names is not None else None
+    probes.append(probe_retrieval(profile, vectors, embedder, k, generator, outputs))
+    if names is not None:
+        probes.append(probe_names(profile, outputs or [], names))
     return Verification(probes, review)

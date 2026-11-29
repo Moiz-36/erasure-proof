@@ -22,6 +22,7 @@ from erasure_proof.profile import Profile
 from erasure_proof.stores.base import Store
 from erasure_proof.stores.qdrant import QdrantStore
 from erasure_proof.verify import Generator, Verification, verify
+from erasure_proof.verify.names import Recogniser
 
 MAX_ROUNDS = 3
 
@@ -77,6 +78,7 @@ def erase_person(
     k: int = 5,
     compact: bool = True,
     spread: bool = True,
+    names: Recogniser | None = None,
 ) -> Run:
     """Erase one person. `vectors` is the store the RAG pipeline retrieves from (also in stores).
 
@@ -94,6 +96,8 @@ def erase_person(
     this a name-only sibling left over (a stale record, say) would look like any namesake in
     round 2, and Verify would pass. `spread=False` turns spreading off in Find only, to measure
     the difference; Verify still uses the remembered anchors and fails on what Find left.
+
+    `names`: a name recogniser for Verify's independent names probe (012.3c), optional.
     """
     t0 = time.perf_counter()
     lossless = [s.location for s in stores if getattr(s, "lossless_delete", False)]
@@ -132,7 +136,16 @@ def erase_person(
             vectors.delete_chunks(yes)
             applied.deleted += [(vectors.location, c) for c in yes]
         v = verify(
-            profile, stores, vectors, embedder, old_vectors, touched, k, generator, anchors=anchors
+            profile,
+            stores,
+            vectors,
+            embedder,
+            old_vectors,
+            touched,
+            k,
+            generator,
+            anchors=anchors,
+            names=names,
         )
         run.rounds.append(Round(p, applied, v))
         if v.passed:

@@ -1,0 +1,19 @@
+{
+  "requests": 50,
+  "outputs_checked": 1750,
+  "requests_failed_by_names": 0,
+  "flags": {
+    "warn/namesake": 13,
+    "warn/real": 73
+  },
+  "by_lang": {
+    "en/namesake": 13,
+    "en/real": 37,
+    "de/real": 36
+  },
+  "real_missed_by_find": 5,
+  "missed_by_form": {
+    "nickname": 3,
+    "surname_only": 2
+  }
+}

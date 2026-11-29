@@ -80,8 +80,8 @@ whole document. Revisit when the dataset grows to 2,000 documents with longer te
 
 ## 005 — The deletion report: no personal data, no identifier hashes; keyed content hashes
 
-**Status:** Decided by the user (2026-11-29). To build in Phase 4. Three points still to settle
-are listed at the end (anchor, suppression key, the content-hash block-list).
+**Status:** Decided by the user (2026-11-29), with the corrections at the end. Report to build in
+Phase 4; the suppression key versions (point 2) are built.
 
 **Problem:** A SHA-256 hash chain in a JSONL file is not tamper-evident by itself. Anyone who
 can edit the file can recompute every hash. Separately, a plain hash of an email or phone number
@@ -117,25 +117,43 @@ under GDPR. Keeping it in a long-lived report would quietly re-create the data w
 Emails are also easy to guess, so a hash with a known salt can be brute-forced. The company's own
 request log already ties the ticket to the person; the report doesn't need to repeat that.
 Content hashes are different: chunks are long, unguessable text, and keying them stops an
-outsider from testing guesses. They are also needed for the re-upload block-list.
+outsider from testing guesses. (See point 3 below: they are not what blocks re-uploads.)
 
 **Consequence:** if the company loses the HMAC key, old reports stay valid (the chain still
 checks), but chunk hashes can no longer be matched. Say this in the README.
 
-**Still to settle before building (raised 2026-11-29):**
-1. **Anchor.** A chain with no key shows that entries are consistent, not that nobody rewrote
-   the whole file: anyone who edits it can recompute every hash (the problem stated above).
-   Until the v2 signature exists, the final root hash must also live somewhere the operator
-   can't quietly change: sent to the requester or DPO with the confirmation, a git commit, or an
-   RFC 3161 timestamp.
-2. **Suppression-list key (018.3).** Same pattern as the HMAC key: the company's secret store,
-   read at runtime, a different key from the content-hash key. The list itself stays keyed
-   tokens of identifiers: unlike the report it exists to recognise the person (018), and it
-   is the one place that does.
-3. **Content-hash block-list.** 018 measured a document-hash block-list: it stops 0% of edited
-   re-uploads, and the gate is what blocks them. The content hashes are still useful as an
-   extra check for exact copies and as evidence in the report, but they aren't what keeps the
-   person out.
+**Corrections and additions (decided by the user, 2026-11-29):**
+
+1. **Anchor: the root hash goes out with the confirmation.** A chain without a key only proves
+   the file is internally consistent, not that it is the original: whoever edits it can
+   recompute every hash (the earlier "anyone can check it hasn't been edited" overclaimed). So
+   the root hash is sent to the person being erased, with the erasure confirmation. They are
+   the clearest outside party the company can't edit; they don't need to understand it, and
+   if a regulator asks, their copy settles which report is the original.
+   - **The data protection officer gets a copy too.** Costs nothing, a second holder.
+   - **Rejected: a git commit as the anchor.** The company controls the repo and can rewrite
+     history, so it doesn't fix the problem.
+   - **Optional, not required for v1: a timestamp service** (OpenTimestamps or RFC 3161). The
+     strongest anchor, cheap to add later.
+   - **Rule this creates: a report is closed once its root is sent.** Later events (a backup
+     expiring, a snapshot deleted) go into a new follow-up report whose first entry is the
+     previous root. Otherwise any appended line changes the root and breaks the anchor.
+2. **Suppression-list key: separate, in the company's secret store** (settles 018.3). The two
+   keys have different lifetimes. The content-hash key can be rotated freely. The
+   suppression-list key can't be rotated the usual way: rotating means re-hashing, and the
+   identifiers are gone. So every suppression entry stores its key version, old versions are
+   kept for matching, and new entries use the newest. The README says plainly that the list is
+   pseudonymous personal data, kept only so the erasure is honoured, and holds the minimum
+   needed for that. **Built 2026-11-29:** `Entry.key_version`, `SuppressionList.keys()` (from
+   `ERASURE_PROOF_SUPPRESSION_KEYS="1:<hex>,2:<hex>"`, else the local key file),
+   `rotate_key()` and `erasure-proof rotate-suppression-key`. An old bare-hex key file is read
+   as version 1. A missing version stops the gate with an error naming it, instead of quietly
+   letting those people through.
+3. **Content hashes serve as evidence in the report and catch exact copies; re-uploads are
+   blocked by the gate (018), not by hashes.** (Replaces "they are also needed for the
+   re-upload block-list" above: a doc-hash list stops 0% of edited re-uploads.)
+
+---
 
 ## 006 — The benchmark measures leaks against the ground truth, never the tool's own Verify
 
@@ -428,7 +446,7 @@ the first name.
 ## 012 — Name recognition: spaCy directly, not Presidio; not part of Find's match yet
 
 **Status:** Decided (2026-11-26). 1: spaCy directly, not Presidio. 2: NER stays out of Find's
-matching. 3: options **a now, c in Phase 3** (Verify cross-check, still to build). Measured with `python -m benchmark ner`
+matching. 3: options **a now, c in Phase 3** (Verify cross-check, built 2026-11-29, see below). Measured with `python -m benchmark ner`
 (`benchmark/ner_eval.py`, results in `benchmark/results/ner.json`). spaCy and Presidio are in an
 optional dependency group (`uv sync --group ner`), so the core install stays small.
 
@@ -470,6 +488,33 @@ counts as found when a PERSON span overlaps it. Both tools used the same models,
    c. use spaCy in Verify as a cross-check: after Erase, any PERSON span next to a former hit
       gets flagged.
    I'd pick **a now and c in Phase 3**. b costs a lot of review work to catch 6 mentions.
+
+**012.3c built (2026-11-29, decided by the user: build it, half a day, warn-only if German is
+too noisy).** `src/erasure_proof/verify/names.py`, the `names` probe, `erase --names`
+(needs `uv sync --group ner`). Runs on probe outputs only (the chunks the retrieval probe got
+back, and generated answers), with spaCy NER, a different method from Find's variant rules. Its
+second-identifier check is its own too (normalised email/phone/IBAN/customer ID, not Find's
+matcher). The person's surname in a PERSON span plus a strong identifier in the same text
+fails the run; the name alone is a warn, for human review. An answer that only repeats the
+name from the question doesn't count.
+
+Measured with `python -m benchmark names` (`benchmark/names_probe.py`): the tool erases all
+50 people with no reviewer, then every flag of the last round is judged by the ground truth.
+
+| | Count |
+|---|---|
+| Probe outputs checked | 1,750 |
+| Requests failed by the names probe | 0 (Verify's other probes already leave no strong identifier) |
+| Warns: the person really is still there | 73 (36 German, 37 English) |
+| Warns: a namesake (decoy) | 13 |
+| **False alarms** | **0** |
+| **Real, and not on Find's review list at all** | **5** (3 nicknames, 2 surname-only) |
+
+German is not noisier than English here, so the fail rule stays as designed (no fallback to
+warn-only needed). The 5 are what the second method is for: mentions Find never saw, now in
+front of a human. **Honest limits:** probe outputs only, so a mention the retrieval questions
+don't pull back is not checked; the names come from Faker and the text from templates plus a
+4B paraphraser, so real German text may be noisier. Re-measure on real data.
 
 **Honest limits:** the names come from Faker and the documents from templates plus a 4B
 paraphraser, so the German header false positives are partly a template artefact. The `md`
@@ -794,8 +839,8 @@ WAL in a form we could match, so the WAL result rests on the text needle.
 
 ## 018 — Re-ingestion: screen every upload against a hashed suppression list
 
-**Status:** Decided (2026-11-28): 1, 2 and 4 as built; 3 moves to Phase 4 (see 005, point 2
-still to settle). Built in `src/erasure_proof/suppress.py`, `ingest.add()`, and
+**Status:** Decided (2026-11-28): 1, 2 and 4 as built; 3 decided 2026-11-29 in 005, point 2
+(separate key in the company's secret store, versioned; built). Built in `src/erasure_proof/suppress.py`, `ingest.add()`, and
 the CLI (`index` screens; `erase --apply` adds the person to the list). Measured with
 `python -m benchmark reingest` (`benchmark/reingest.py`). Settles the open question "stopping
 re-ingested documents from bringing the person back".

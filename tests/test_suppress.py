@@ -138,3 +138,52 @@ def test_pipeline_reports_disk_status_for_changed_stores(embedder):
     run = erase_person(FRED, [store], store, embedder)
     assert run.physical == {store.location: "nothing on disk (in-memory)"}
     assert erase_person(FRED, [store], store, embedder, compact=False).physical == {}
+
+
+# ---- key versions (018.3, decided 2026-11-29) ----
+
+BODY_WITH_EMAIL = Chunk("k1#0", "k1", "E01", "Escalated by fred.hernandez@example.net.")
+
+
+def _anna():
+    from erasure_proof.profile import Profile
+
+    return Profile(last_name="Schmidt", emails=["anna.schmidt@example.org"])
+
+
+def test_rotation_keeps_old_entries_matching(tmp_path, monkeypatch):
+    from erasure_proof.suppress import KEYS_ENV
+
+    monkeypatch.delenv(KEYS_ENV, raising=False)
+    sl = SuppressionList(tmp_path / "list.jsonl")
+    assert sl.add(FRED).key_version == "1"
+    assert sl.rotate_key() == "2"
+    assert sl.add(_anna()).key_version == "2"
+    anna_mail = Chunk("k2#0", "k2", "E01", "Sent to anna.schmidt@example.org.")
+    s = screen([BODY_WITH_EMAIL, anna_mail], sl.gates())
+    assert set(s.redacted) == {"k1#0", "k2#0"}  # v1 and v2 entries both still match
+
+
+def test_legacy_key_file_is_version_1(tmp_path, monkeypatch):
+    from erasure_proof.suppress import KEYS_ENV, Entry
+
+    monkeypatch.delenv(KEYS_ENV, raising=False)
+    sl = SuppressionList(tmp_path / "list.jsonl")
+    sl.key_path.write_text(KEY.hex(), encoding="utf-8")
+    legacy = Entry("hashed", "2026-11-27", tokens=tokens_for(FRED, KEY))
+    sl.path.write_text(json.dumps(legacy.__dict__) + "\n", encoding="utf-8")
+    assert screen([BODY_WITH_EMAIL], sl.gates()).redacted == ["k1#0"]
+
+
+def test_keys_from_environment_and_missing_version(tmp_path, monkeypatch):
+    from erasure_proof.suppress import KEYS_ENV
+
+    monkeypatch.setenv(KEYS_ENV, f"1:{KEY.hex()},3:{(b'\x09' * 32).hex()}")
+    sl = SuppressionList(tmp_path / "list.jsonl")
+    assert sl.add(FRED).key_version == "3"  # newest
+    assert not sl.key_path.exists()  # the tool never writes a key it was given
+    with pytest.raises(RuntimeError):
+        sl.rotate_key()  # rotation happens in the secret store
+    monkeypatch.setenv(KEYS_ENV, f"1:{KEY.hex()}")
+    with pytest.raises(RuntimeError, match="version 3"):
+        sl.gates()

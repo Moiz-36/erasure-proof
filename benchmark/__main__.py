@@ -1,4 +1,4 @@
-"""Benchmark commands: `python -m benchmark generate | baseline | find | side | side-erase | physical | reingest | long-docs | ner`."""
+"""Benchmark commands: `python -m benchmark generate | baseline | find | side | side-erase | physical | reingest | long-docs | names | ner`."""
 
 from __future__ import annotations
 
@@ -353,6 +353,35 @@ def long_docs(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps([asdict(r) for r in rows], indent=2), encoding="utf-8")
     typer.echo(f"\nDetails -> {out}")
+
+
+@app.command("names")
+def names_cmd(
+    dataset_dir: Annotated[Path, typer.Option("--dataset")] = DEFAULT_DATASET,
+    qdrant_url: Annotated[str, typer.Option(envvar="QDRANT_URL")] = ":memory:",
+    out: Path = Path("benchmark/results/names_probe.json"),
+) -> None:
+    """Verify's names probe (012.3c) after a full erasure: every flag judged by ground truth."""
+    from benchmark.names_probe import run
+    from erasure_proof.verify.names import SpacyNames
+
+    r = run(
+        Dataset.load(dataset_dir),
+        QdrantStore.connect(qdrant_url, collection="names_probe"),
+        SentenceTransformerEmbedder(),
+        SpacyNames(),
+    )
+    typer.echo(f"{r.requests} requests, {r.outputs_checked} probe outputs checked")
+    typer.echo(f"requests failed by the names probe: {r.requests_failed_by_names}")
+    typer.echo(f"flags: {dict(sorted(r.flags.items()))}")
+    typer.echo(f"by language: {dict(sorted(r.by_lang.items()))}")
+    typer.echo(
+        f"real flags Find had not listed for review: {r.real_missed_by_find} "
+        f"{dict(sorted(r.missed_by_form.items()))}"
+    )
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(r.to_dict(), indent=2), encoding="utf-8")
+    typer.echo(f"Details -> {out}")
 
 
 @app.command()
