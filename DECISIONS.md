@@ -78,24 +78,64 @@ whole document. Revisit when the dataset grows to 2,000 documents with longer te
 
 ---
 
-## 005 — The deletion report: anchored hash chain, no plain hashes of identifiers
+## 005 — The deletion report: no personal data, no identifier hashes; keyed content hashes
 
-**Status:** Proposed (settle in Phase 4)
+**Status:** Decided by the user (2026-11-29). To build in Phase 4. Three points still to settle
+are listed at the end (anchor, suppression key, the content-hash block-list).
 
 **Problem:** A SHA-256 hash chain in a JSONL file is not tamper-evident by itself. Anyone who
 can edit the file can recompute every hash. Separately, a plain hash of an email or phone number
 can be reversed by guessing, so under GDPR it is still personal data.
 
-**Options:**
-1. Anchor the latest hash somewhere the operator can't rewrite: a git commit, a signed RFC 3161
-   timestamp, or an append-only external log.
-2. For identifiers: (a) store none, only locations and counts; (b) a keyed HMAC with a key
-   destroyed after verification; (c) a keyed HMAC with a key held by the data protection officer.
+**Decision:** The report stores no personal data and no hashes of identifiers. It links to the
+person only through the company's own request ticket ID. Content hashes are keyed hashes
+(HMAC-SHA256) made with a key the company holds. The hash chain uses plain SHA-256 and needs no
+key.
 
-**Leaning:** 1 with a git commit or RFC 3161 timestamp, plus 2a. Decide what auditors need to
-check before choosing 2b or 2c.
+| Stored | Not stored |
+|---|---|
+| Company ticket ID, report ID, timestamps | Name, email, customer ID, in any form |
+| Locations (collection, point ID, chunk number) | Text of any chunk, before or after redaction |
+| Keyed hash of each deleted or redacted chunk | Hashes of identifiers, salted or not |
+| Match type, confidence, decision, reviewer | The queries used in verification, in plain text |
+| Every probe, its threshold and result | Anything the tool cannot reach (listed as a gap instead) |
+| Previous-entry hash and the final root hash | |
 
----
+**Who holds what:**
+- **HMAC key (content hashes):** the company, in its own secret store (an environment variable
+  locally, a key manager in production). The tool reads it at runtime and never writes it
+  anywhere.
+- **Hash chain:** no key at all. Anyone with the report can check it hasn't been edited.
+- **Signing key (version two, optional):** the company. The public key goes to auditors so they
+  can confirm who produced the report.
+- **The tool author:** nothing. The tool holds no keys and phones home to nobody.
+
+**Rejected:** storing salted hashes of the identifiers (the earlier suggestion).
+
+**Why:** a hash that the company can match back to a person is still pseudonymous personal data
+under GDPR. Keeping it in a long-lived report would quietly re-create the data we just erased.
+Emails are also easy to guess, so a hash with a known salt can be brute-forced. The company's own
+request log already ties the ticket to the person; the report doesn't need to repeat that.
+Content hashes are different: chunks are long, unguessable text, and keying them stops an
+outsider from testing guesses. They are also needed for the re-upload block-list.
+
+**Consequence:** if the company loses the HMAC key, old reports stay valid (the chain still
+checks), but chunk hashes can no longer be matched. Say this in the README.
+
+**Still to settle before building (raised 2026-11-29):**
+1. **Anchor.** A chain with no key shows that entries are consistent, not that nobody rewrote
+   the whole file: anyone who edits it can recompute every hash (the problem stated above).
+   Until the v2 signature exists, the final root hash must also live somewhere the operator
+   can't quietly change: sent to the requester or DPO with the confirmation, a git commit, or an
+   RFC 3161 timestamp.
+2. **Suppression-list key (018.3).** Same pattern as the HMAC key: the company's secret store,
+   read at runtime, a different key from the content-hash key. The list itself stays keyed
+   tokens of identifiers: unlike the report it exists to recognise the person (018), and it
+   is the one place that does.
+3. **Content-hash block-list.** 018 measured a document-hash block-list: it stops 0% of edited
+   re-uploads, and the gate is what blocks them. The content hashes are still useful as an
+   extra check for exact copies and as evidence in the report, but they aren't what keeps the
+   person out.
 
 ## 006 — The benchmark measures leaks against the ground truth, never the tool's own Verify
 
@@ -754,8 +794,8 @@ WAL in a form we could match, so the WAL result rests on the text needle.
 
 ## 018 — Re-ingestion: screen every upload against a hashed suppression list
 
-**Status:** Decided (2026-11-28): 1, 2 and 4 as built; 3 moves to Phase 4, decided together
-with 005. Built in `src/erasure_proof/suppress.py`, `ingest.add()`, and
+**Status:** Decided (2026-11-28): 1, 2 and 4 as built; 3 moves to Phase 4 (see 005, point 2
+still to settle). Built in `src/erasure_proof/suppress.py`, `ingest.add()`, and
 the CLI (`index` screens; `erase --apply` adds the person to the list). Measured with
 `python -m benchmark reingest` (`benchmark/reingest.py`). Settles the open question "stopping
 re-ingested documents from bringing the person back".
