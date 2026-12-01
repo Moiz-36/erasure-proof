@@ -164,13 +164,20 @@ again; a report that still contains an identifier is refused. `erasure-proof ver
 kind=ref` writes a follow-up whose header names the previous root. Tests: `tests/test_report.py`,
 including that a consistent rewrite passes the chain check and fails only against the sent root.
 
-**005.4 — Proposed (for the user):** an ID that itself contains an identifier (a source file
-called `fred_hernandez.txt`) is replaced by `id-hmac:<hash>`. Which key?
-- **(a) A random key per report (built, recommended).** Nobody, the company included, can link
-  the hash back to the file name. Consistent with "no hashes the company can match". Cost: the
-  report can't say which of the deleted files it was, only that it was one.
-- (b) The content key. The company could confirm "this entry was fred_hernandez.txt" by
-  recomputing it, but that is exactly the matchable identifier hash 005 rejected.
+**005.4 — Decided by the user (2026-12-01): the content key.** An ID that itself contains an
+identifier (a source file called `fred_hernandez.txt`) is replaced by `id-hmac:<hash>`, keyed
+with `ERASURE_PROOF_CONTENT_KEY`. Without a content key, a random key per report.
+- **Chosen: (b) the content key.** The company can recompute the hash and confirm "this entry
+  was fred_hernandez.txt", so the report can answer "which file was deleted?" in an audit.
+- Rejected: (a) a random key per report (Claude's recommendation). Nobody can link the hash
+  back, but the report can then only say that *a* file was deleted, not which.
+- **What this costs, to defend in an interview:** for the key holder these hashes are
+  matchable, so they are pseudonymous data inside the report, which is what 005 otherwise
+  avoids. Why it's acceptable: only the key holder can test a guess, the hash covers a file
+  name and not a bare identifier, the same company already holds the ticket-to-person link in
+  its request log, and it appears only when an ID itself contains the person. Outsiders with
+  the report but not the key learn nothing. Test: `test_an_id_holding_an_identifier_is_replaced`
+  (same key, same hash; no key, unlinkable).
 
 ---
 

@@ -118,6 +118,18 @@ def test_an_id_holding_an_identifier_is_replaced(store, embedder, dataset, tmp_p
     assert r.entries[-1]["data"]["ids_replaced"] >= 1
     assert slug not in json.dumps(r.entries)
 
+    # 005.4: with the content key, the company can recompute the replacement and so confirm
+    # which file an entry was; without a key the replacement is random and can't be linked.
+    def hmac_ids(rep):
+        ids = (e["data"].get("chunk_id", "") for e in rep.entries if e["type"] == "action")
+        return {c for c in ids if c.startswith("id-hmac:")}
+
+    key = bytes(32)
+    a = report.from_run(run, profile, "DSR-7", vectors_location=store.location, id_key=key)
+    b = report.from_run(run, profile, "DSR-7", vectors_location=store.location, id_key=key)
+    assert hmac_ids(a) and hmac_ids(a) == hmac_ids(b)
+    assert not hmac_ids(a) & hmac_ids(r)
+
 
 def test_report_with_an_identifier_is_refused(dataset):
     profile = request_profile(dataset.planted[0])

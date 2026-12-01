@@ -3,6 +3,10 @@ name = "erasure-proof"
 version = "0.1.0"
 description = "Erase one person from a RAG system and prove they are gone."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Moiz Mansoor" }]
+keywords = ["gdpr", "right-to-erasure", "rag", "qdrant", "privacy"]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "faker>=40.54.0",

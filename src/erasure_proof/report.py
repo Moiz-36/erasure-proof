@@ -162,8 +162,9 @@ def from_run(
 
     `profile` is used only to keep identifiers *out* of the report: IDs are screened against
     it, and the finished report is scanned for it. It is never written.
-    `id_key`: keys the hash that replaces an ID containing an identifier. Default: a random
-    key per report, so nobody can link the hash back (DECISIONS.md 005.4, proposed).
+    `id_key`: keys the hash that replaces an ID containing an identifier: the content key, so
+    the company can confirm which file an entry was (DECISIONS.md 005.4). Without one, a
+    random key per report.
     """
     scrub = _Scrubber(profile, id_key)
     r = start(scrub(ticket_id, "ticket_id"))

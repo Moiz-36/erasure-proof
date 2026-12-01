@@ -359,7 +359,12 @@ def erase_cmd(
 
     try:
         r = report.from_run(
-            run, profile, ticket, vectors_location=vectors.location, has_content_key=key is not None
+            run,
+            profile,
+            ticket,
+            vectors_location=vectors.location,
+            has_content_key=key is not None,
+            id_key=key,  # 005.4: the content key, so the company can confirm which file it was
         )
     except report.ReportError as e:
         # The erasure itself has already happened; only the report was refused.

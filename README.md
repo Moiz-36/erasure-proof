@@ -166,3 +166,7 @@ uv run python -m benchmark names         # Verify's spaCy name check (needs --gr
 uv run python -m benchmark example-report  # regenerate docs/example-report.jsonl
 uv run pytest
 ```
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).
