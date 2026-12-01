@@ -37,6 +37,9 @@ class Round:
     plan: erase.Plan
     applied: erase.Applied
     verification: Verification
+    # Keyed hash of each acted-on record's text *before* this round changed it, by
+    # (location, chunk_id). Only with a `content_hash` function (005); the text is never kept.
+    content_hashes: dict[tuple[str, str], str] = field(default_factory=dict)
 
 
 @dataclass
@@ -58,6 +61,9 @@ class Run:
         return [q for r in self.rounds for q in r.plan.questions if q not in self.answered]
 
     answered: set = field(default_factory=set)  # questions answered yes or no
+    deleted_copies: set = field(default_factory=set)  # questions answered yes
+    # Review records shown to the reviewer: (location, chunk_id) -> approved?
+    reviewed: dict[tuple[str, str], bool] = field(default_factory=dict)
 
     @property
     def review(self) -> list:
@@ -79,6 +85,7 @@ def erase_person(
     compact: bool = True,
     spread: bool = True,
     names: Recogniser | None = None,
+    content_hash: Callable[[str], str] | None = None,
 ) -> Run:
     """Erase one person. `vectors` is the store the RAG pipeline retrieves from (also in stores).
 
@@ -98,6 +105,9 @@ def erase_person(
     the difference; Verify still uses the remembered anchors and fails on what Find left.
 
     `names`: a name recogniser for Verify's independent names probe (012.3c), optional.
+
+    `content_hash`: a keyed hash function (report.content_hasher). Each record about to be
+    deleted or redacted is hashed first, for the deletion report (005).
     """
     t0 = time.perf_counter()
     lossless = [s.location for s in stores if getattr(s, "lossless_delete", False)]
@@ -116,7 +126,9 @@ def erase_person(
             for location, chunk_id, doc_id in sorted(records):
                 if (location, chunk_id) not in seen:
                     seen.add((location, chunk_id))
-                    if reviewer(location, chunk_id, doc_id):
+                    yes = reviewer(location, chunk_id, doc_id)
+                    run.reviewed[(location, chunk_id)] = yes
+                    if yes:
                         approved.add((location, chunk_id))
             p = erase.plan(hits, lossless, approved)
         p = erase.extend_to_documents(p, stores)
@@ -126,6 +138,7 @@ def erase_person(
         touched |= set(acted)
         p = erase.ask_near_copies(p, vectors.location, old_vectors)
 
+        hashes = _hash_before(p, stores, content_hash) if content_hash else {}
         applied = erase.apply(p, stores, embedder)
         if ask_delete is not None:
             yes = []
@@ -133,6 +146,7 @@ def erase_person(
                 run.answered.add(q)
                 if ask_delete(q):
                     yes.append(q.chunk_id)
+                    run.deleted_copies.add(q)
             vectors.delete_chunks(yes)
             applied.deleted += [(vectors.location, c) for c in yes]
         v = verify(
@@ -147,13 +161,29 @@ def erase_person(
             anchors=anchors,
             names=names,
         )
-        run.rounds.append(Round(p, applied, v))
+        run.rounds.append(Round(p, applied, v, hashes))
         if v.passed:
             break
     if compact:
         _compact(run, stores)
     run.seconds = time.perf_counter() - t0
     return run
+
+
+def _hash_before(
+    p: erase.Plan, stores: Sequence[Store], content_hash: Callable[[str], str]
+) -> dict[tuple[str, str], str]:
+    """Keyed hash of every record the plan acts on, read just before it changes."""
+    wanted = {(s.location, s.chunk_id) for s in p.steps}
+    out = {}
+    for store in stores:
+        if not any(loc == store.location for loc, _ in wanted):
+            continue
+        for chunk in store.iter_chunks():
+            key = (store.location, chunk.chunk_id)
+            if key in wanted:
+                out[key] = content_hash(chunk.text)
+    return out
 
 
 def _compact(run: Run, stores: Sequence[Store]) -> None:

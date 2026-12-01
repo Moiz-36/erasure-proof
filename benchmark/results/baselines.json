@@ -2202,7 +2202,7 @@
     "info": {
       "complete": 50,
       "requests": 50,
-      "seconds_per_request": 2.537465816000113,
+      "seconds_per_request": 2.6509697399986907,
       "rounds_max": 1,
       "review_left": 96,
       "near_copies_kept": 50
@@ -2641,7 +2641,7 @@
     "info": {
       "complete": 50,
       "requests": 50,
-      "seconds_per_request": 2.5626899779999803,
+      "seconds_per_request": 2.588647948000871,
       "rounds_max": 1,
       "review_shown": 96,
       "review_approved": 91,

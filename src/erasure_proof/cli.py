@@ -33,6 +33,7 @@ CacheCollection = Annotated[str, typer.Option(help="Qdrant collection used as se
 DEFAULT_QUERY_LOG = Path("data/runtime/query_log.jsonl")
 DEFAULT_CACHE = "semantic_cache"
 DEFAULT_SUPPRESSION = Path("data/runtime/suppression.jsonl")
+DEFAULT_REPORTS = Path("data/runtime/reports")
 SuppressionPath = Annotated[
     Path,
     typer.Option(
@@ -267,6 +268,13 @@ def erase_cmd(
         bool, typer.Option(help="Add the person to the suppression list after erasing.")
     ] = True,
     suppression: SuppressionPath = DEFAULT_SUPPRESSION,
+    ticket: Annotated[
+        str | None,
+        typer.Option(help="The company's request ticket ID. Required with --apply (report, 005)."),
+    ] = None,
+    report_dir: Annotated[Path, typer.Option(help="Where deletion reports are written.")] = (
+        DEFAULT_REPORTS
+    ),
 ) -> None:
     """Erase one person: Find, then delete or redact, then Verify (DECISIONS.md 014, 015).
 
@@ -288,6 +296,13 @@ def erase_cmd(
         typer.echo("\nDry run: nothing changed. Pass --apply to erase.")
         return
 
+    if not ticket:
+        raise typer.BadParameter(
+            "--apply writes a deletion report: pass --ticket", param_hint="--ticket"
+        )
+    from erasure_proof import report
+
+    key = report.content_key()
     generator = None
     if answers:
         generator = OllamaGenerator(model=model, url=ollama_url)
@@ -310,6 +325,7 @@ def erase_cmd(
         SentenceTransformerEmbedder(),
         generator=generator,
         names=recogniser,
+        content_hash=report.content_hasher(key) if key else None,
     )
     for i, r in enumerate(run.rounds, 1):
         typer.echo(f"\n== Round {i}")
@@ -340,6 +356,77 @@ def erase_cmd(
 
         SuppressionList(suppression).add(profile)
         typer.echo(f"  Added to the suppression list ({suppression}): re-uploads are screened.")
+
+    try:
+        r = report.from_run(
+            run, profile, ticket, vectors_location=vectors.location, has_content_key=key is not None
+        )
+    except report.ReportError as e:
+        # The erasure itself has already happened; only the report was refused.
+        typer.echo(f"\nThe erasure ran, but no deletion report was written: {e}", err=True)
+        raise typer.Exit(1) from e
+    path = r.write(report_dir)
+    (path.with_suffix(".confirmation.txt")).write_text(report.confirmation(r), encoding="utf-8")
+    typer.echo(f"\nDeletion report: {path}")
+    typer.echo(f"Root hash: {r.root}")
+    typer.echo(
+        "Send the root hash with the erasure confirmation, to the person and the DPO "
+        f"(text in {path.with_suffix('.confirmation.txt').name}). The report is now closed."
+    )
+    if key is None:
+        typer.echo(f"  No content hashes: set {report.CONTENT_KEY_ENV} (listed as a gap).")
+
+
+@app.command("verify-report")
+def verify_report_cmd(
+    path: Path,
+    root: Annotated[
+        str | None, typer.Option(help="The root hash that was sent out with the confirmation.")
+    ] = None,
+) -> None:
+    """Check a deletion report's hash chain, and with --root that it is the original."""
+    from erasure_proof.report import verify_report
+
+    v = verify_report(path, root)
+    for problem in v.problems:
+        typer.echo(f"  PROBLEM  {problem}")
+    if v.ok:
+        what = (
+            "and matches the root sent out" if root else "(pass --root to check it's the original)"
+        )
+        typer.echo(f"OK: {v.entries} entries, chain intact {what}. Root {v.root}")
+    if v.previous_root:
+        typer.echo(f"Follow-up of a report with root {v.previous_root}")
+    raise typer.Exit(0 if v.ok else 1)
+
+
+@app.command("followup")
+def followup_cmd(
+    previous: Path,
+    event: Annotated[
+        list[str],
+        typer.Option(
+            help="kind=ref, e.g. snapshot_deleted=snap-2026-11-01. IDs only, no personal data."
+        ),
+    ],
+    report_dir: Annotated[Path, typer.Option(help="Where deletion reports are written.")] = (
+        DEFAULT_REPORTS
+    ),
+) -> None:
+    """Record events after a report was closed (a backup expired) in a new follow-up report."""
+    from erasure_proof import report
+
+    prev = report.verify_report(previous)
+    if not prev.ok:
+        raise typer.BadParameter(f"{previous} does not verify: {prev.problems}")
+    events = []
+    for e in event:
+        kind, _, ref = e.partition("=")
+        events.append({"kind": kind.strip(), "ref": ref.strip()})
+    r = report.followup(prev, events)
+    path = r.write(report_dir)
+    typer.echo(f"Follow-up report: {path}")
+    typer.echo(f"Root hash: {r.root} (send it like the first one)")
 
 
 @app.command("rotate-suppression-key")

@@ -270,7 +270,17 @@ def test_erase_cli_checks_ollama_before_deleting(monkeypatch, dataset, embedder)
     p = dataset.planted[0]
     result = CliRunner().invoke(
         cli.app,
-        ["erase", "--email", p.email, "--apply", "--answers", "--ollama-url", "http://127.0.0.1:9"],
+        [
+            "erase",
+            "--email",
+            p.email,
+            "--apply",
+            "--ticket",
+            "DSR-1",
+            "--answers",
+            "--ollama-url",
+            "http://127.0.0.1:9",
+        ],
     )
     assert result.exit_code != 0 and "Ollama" in result.output
     assert s.count() == before

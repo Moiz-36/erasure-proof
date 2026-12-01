@@ -153,6 +153,25 @@ checks), but chunk hashes can no longer be matched. Say this in the README.
    blocked by the gate (018), not by hashes.** (Replaces "they are also needed for the
    re-upload block-list" above: a doc-hash list stops 0% of edited re-uploads.)
 
+**Built (Phase 4, 2026-12-01):** `erasure_proof/report.py`. `erase --apply` now needs
+`--ticket` and writes `data/runtime/reports/<id>.jsonl` plus `<id>.confirmation.txt` (the text
+with the root to send). Entry types: header, action (location, point ID, action, reason, match
+types, content hash, decided_by), stale, near_copy, probe, review ("not this person"), gap, close.
+Each record's content hash is taken just before Erase changes it (`pipeline._hash_before`).
+Before writing, every ID is screened against the profile, and the whole report is scanned
+again; a report that still contains an identifier is refused. `erasure-proof verify-report
+<file> --root <hash>` checks the chain and the anchor; `erasure-proof followup <file> --event
+kind=ref` writes a follow-up whose header names the previous root. Tests: `tests/test_report.py`,
+including that a consistent rewrite passes the chain check and fails only against the sent root.
+
+**005.4 — Proposed (for the user):** an ID that itself contains an identifier (a source file
+called `fred_hernandez.txt`) is replaced by `id-hmac:<hash>`. Which key?
+- **(a) A random key per report (built, recommended).** Nobody, the company included, can link
+  the hash back to the file name. Consistent with "no hashes the company can match". Cost: the
+  report can't say which of the deleted files it was, only that it was one.
+- (b) The content key. The company could confirm "this entry was fred_hernandez.txt" by
+  recomputing it, but that is exactly the matchable identifier hash 005 rejected.
+
 ---
 
 ## 006 — The benchmark measures leaks against the ground truth, never the tool's own Verify
