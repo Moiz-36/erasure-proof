@@ -104,6 +104,24 @@ whole report is scanned; a report that would contain an identifier is refused.
   by the suppression gate, not by hashes. **If the content key is lost**, old reports stay
   valid (the chain still checks), but their content hashes can no longer be matched.
 
+**Example:** [docs/example-report.jsonl](docs/example-report.jsonl) is one real run on the
+synthetic dataset (one person, all four stores, no reviewer): 27 actions, 3 probes, 8 gaps,
+including 11 name-only records left for review. It verifies with the root in
+[docs/example-report.confirmation.txt](docs/example-report.confirmation.txt). One action entry:
+
+```json
+{"seq": 1, "type": "action", "ts": "2026-12-01T14:51:47+00:00",
+ "data": {"round": 1, "location": "qdrant:benchmark", "chunk_id": "doc-1683#0",
+          "point_id": "16fea215-8b13-5265-965b-8b02b5a91963",
+          "action": "delete", "reason": "person owns the document",
+          "matches": [{"source": "content", "kind": "email", "rule": "given", "confidence": "high"},
+                      {"source": "metadata", "kind": "customer_id", "rule": "owner_tag", "confidence": "high"}, "..."],
+          "content_hash": "494b634b…"},
+ "prev": "a52cad80…", "hash": "44bde810…"}
+```
+
+The example's content hashes use a public demo key (`benchmark example-report`), never a real one.
+
 ## Running it for real: what you need to know
 
 - **A Qdrant delete doesn't remove data from disk.** Points are only marked deleted until the
@@ -145,5 +163,6 @@ uv run python -m benchmark long-docs     # long documents, spreading by document
 uv run python -m benchmark physical      # does a delete leave the disk? (needs Docker)
 uv run python -m benchmark reingest      # re-uploads after erasure, per gate (018)
 uv run python -m benchmark names         # Verify's spaCy name check (needs --group ner)
+uv run python -m benchmark example-report  # regenerate docs/example-report.jsonl
 uv run pytest
 ```

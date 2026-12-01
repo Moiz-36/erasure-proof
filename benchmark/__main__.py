@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import tempfile
 import time
 from dataclasses import asdict
@@ -458,6 +459,57 @@ def _print_table(results: list[Result]) -> None:
                     for k, v in r.info.items()
                 )
             )
+
+
+# A fixed, public key, only for the committed example. Real runs read the company's key from
+# ERASURE_PROOF_CONTENT_KEY (005); never use this one.
+DEMO_CONTENT_KEY = bytes.fromhex("de" * 32)
+
+
+@app.command("example-report")
+def example_report(
+    dataset_dir: Annotated[Path, typer.Option("--dataset")] = DEFAULT_DATASET,
+    person: Annotated[int, typer.Option(help="Index into the planted people.")] = 0,
+    seed: int = 7,
+    out_dir: Path = Path("docs"),
+) -> None:
+    """Erase one synthetic person from all four stores, no reviewer, and write the report."""
+    from benchmark import side_copies
+    from benchmark.find_eval import request_profile
+    from erasure_proof import report
+    from erasure_proof.pipeline import erase_person
+
+    dataset = Dataset.load(dataset_dir)
+    embedder = SentenceTransformerEmbedder()
+    store = QdrantStore.connect(":memory:", collection="benchmark")
+    index(store, embedder, to_chunks([asdict(d) for d in dataset.documents]))
+    p = dataset.planted[person]
+    profile = request_profile(p)
+    # A relative, gitignored folder, so the committed report shows no local absolute path.
+    work = Path("data/runtime/example")
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+    sc = side_copies.build(dataset, store, embedder, work, seed)
+    run = erase_person(
+        profile,
+        [store, *sc.stores],
+        store,
+        embedder,
+        content_hash=report.content_hasher(DEMO_CONTENT_KEY),
+    )
+    r = report.from_run(
+        run, profile, "DSR-EXAMPLE-0001", vectors_location=store.location, has_content_key=True
+    )
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / "example-report.jsonl"
+    path.unlink(missing_ok=True)  # the example is regenerated, unlike a real closed report
+    r.write(out_dir).rename(path)
+    path.with_suffix(".confirmation.txt").write_text(report.confirmation(r), encoding="utf-8")
+    counts: dict[str, int] = {}
+    for e in r.entries:
+        counts[e["type"]] = counts.get(e["type"], 0) + 1
+    typer.echo(f"{path}: {counts}  complete={run.complete}  root {r.root}")
 
 
 if __name__ == "__main__":
