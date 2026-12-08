@@ -1022,6 +1022,45 @@ are still spread, because they carry the first name.
 
 ---
 
+## 020 — Ask a person before `erase --apply`; never ask a script
+
+**Status:** Proposed (2026-12-08). Built in `cli.erase_cmd` (`_interactive()`), tested in
+`tests/test_cli_friendly.py`. Waiting for the user's decision.
+
+**The question:** `erase --apply` deletes and redacts records and then writes a closed report.
+There is no undo. Should the CLI ask before it does that, and if it asks, when?
+
+**What is built:**
+1. **Asked only at a terminal.** When stdin and stdout are both a terminal, `--apply` first
+   prints the same plan as the dry run, then asks `Erase this now, under ticket DSR-…? [y/N]`.
+   The default is No. Answering No prints "Cancelled: nothing changed." and exits 1.
+2. **Never asked when piped or scripted.** No terminal means no question: CI, cron, the demo
+   script and the tests behave exactly as before. `--yes` / `-y` skips the question at a
+   terminal too.
+3. **A missing `--ticket` is asked for at a terminal.** A script without `--ticket` still gets the
+   error. That's the old behaviour, because a report needs the ticket (005).
+4. **Every check runs before the question.** The ticket, Ollama (`--answers`) and spaCy
+   (`--names`) are checked first, so a "yes" can't be followed by a failure halfway.
+
+**Options considered:**
+- (a) Never ask (the old behaviour). `--apply` is already an explicit flag, and a dry run is
+  the default. But it's easy to re-run a command from shell history with `--apply` still on it.
+- (b) Always ask, and need `--yes` in scripts. This is the safest, but it breaks every existing
+  script and CI job that runs `--apply`.
+- (c) **Ask only at a terminal (built, recommended).** The person who can make the slip gets
+  the question, and automation is unchanged. The cost: the same command acts differently at a
+  terminal and in a pipe, and the `--help` text has to say so (it does).
+
+**Cost:** Find runs twice at a terminal: once for the plan shown, once inside the erasure.
+That takes seconds, and the second Find is what gets acted on, so a record that changes in
+between is still handled (the "stale" retry in 014).
+
+**Not built:** answering the near-copy question ("delete the whole document?", 014.1)
+interactively. `erase_person` already takes an `ask_delete` callback, so it could be wired to a
+prompt later. For now, near-copies keep the redacted copy, as decided in 014.1.
+
+---
+
 ## Open questions
 
 - [x] Does Qdrant's delete physically remove data, and when? Measured 2026-11-27: not until

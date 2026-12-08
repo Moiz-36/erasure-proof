@@ -58,6 +58,7 @@ Report   a hash-chained report with no personal data; its root goes to the perso
 ```bash
 uv sync
 docker compose up -d                      # Qdrant v1.20.2, storage on disk in data/qdrant
+uv run erasure-proof doctor               # checks Qdrant, keys, Ollama, spaCy; prints the fix for each
 
 # A synthetic fake company (no real personal data), then a small RAG over it
 uv run python -m benchmark generate
@@ -73,7 +74,7 @@ uv run erasure-proof find --first-name Fred --last-name Hernandez \
 uv run erasure-proof erase --first-name Fred --last-name Hernandez \
     --email fred.hernandez@example.net --customer-id P01 --gender m
 export ERASURE_PROOF_CONTENT_KEY=<64 hex chars from your secret store>
-uv run erasure-proof erase ... --apply --ticket DSR-2026-0042
+uv run erasure-proof erase ... --apply --ticket DSR-2026-0042   # shows the plan, asks [y/N]
 
 # Check a report, and that it is the original (the root that was sent out)
 uv run erasure-proof verify-report data/runtime/reports/<id>.jsonl --root <root hash>
@@ -88,6 +89,7 @@ Useful `erase` options:
 | `--answers` | Verify also checks generated answers (Ollama, about 25 s more per request). Off by default (015.3). |
 | `--names` | Verify's independent name check with spaCy (`uv sync --group ner`). 0 false alarms on the benchmark, and it caught 5 mentions Find missed (012). |
 | `--no-suppress` | Don't add the person to the suppression list. |
+| `--yes` | Don't ask before erasing. Only a terminal is ever asked: scripts and CI never are (020). |
 
 ## The deletion report
 
