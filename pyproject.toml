@@ -39,6 +39,9 @@ en-core-web-md = { url = "https://github.com/explosion/spacy-models/releases/dow
 de-core-news-md = { url = "https://github.com/explosion/spacy-models/releases/download/de_core_news_md-3.8.0/de_core_news_md-3.8.0-py3-none-any.whl" }
 
 [dependency-groups]
+demo = [
+    "pillow>=13.0.0",
+]
 dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
