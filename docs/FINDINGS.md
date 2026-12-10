@@ -177,7 +177,7 @@ inferred from the code, not reproduced; the TDD step reproduces each one before 
 
 ---
 
-## Decisions needed before building (marked **Decision** above)
+## Decisions that were needed before building (all decided and built, see DECISIONS.md 022)
 
 | Finding | Question | Recommendation |
 |---|---|---|

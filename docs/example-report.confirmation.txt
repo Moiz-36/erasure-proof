@@ -1,4 +1,6 @@
-Erasure report 27422553-bda9-4e35-b368-df0a4f17582e for request DSR-EXAMPLE-0001
-Root hash: ad3a1496c289bc88456e314625dd17db4c503bb9b3707b62adfd1c47d2271926
+Erasure report 6cddc0cb-bf3d-42f6-959e-f16e32e6503e for request DSR-EXAMPLE-0001
+Root hash: e6bfd79e51fd4dda6de1bb25f57c50a02ef3fb421ec02af41255e67170b5b599
 
 Keep this. It identifies the original deletion report: if the report is ever questioned, this hash shows which version is genuine.
+
+12 records that may mention you still await review by a person. You will receive a follow-up report with its own root hash once they are decided.

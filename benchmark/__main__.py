@@ -499,7 +499,12 @@ def example_report(
         content_hash=report.content_hasher(DEMO_CONTENT_KEY),
     )
     r = report.from_run(
-        run, profile, "DSR-EXAMPLE-0001", vectors_location=store.location, has_content_key=True
+        run,
+        profile,
+        "DSR-EXAMPLE-0001",
+        vectors_location=store.location,
+        has_content_key=True,
+        operator="dpo-team@example-company",  # T2: never the login of whoever regenerates it
     )
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / "example-report.jsonl"

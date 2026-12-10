@@ -1115,7 +1115,7 @@ false positives at high). The suite went from 160 to 191 tests.
 
 ## 022 — Fixing docs/FINDINGS.md, test-first
 
-**Status:** Partly decided by the user (2026-12-08). One section per finding as it's fixed;
+**Status:** Decided by the user (2026-12-08 and 2026-12-09); everything built. Was "partly decided" while items were open. One section per finding as it's fixed;
 each fix has a failing test first, in `tests/test_findings.py`.
 
 **The user's decisions (2026-12-08):**
@@ -1555,6 +1555,40 @@ All test-first in `tests/test_findings.py`; 267 tests pass.
      report. If the report write fails after the lift, the lines are printed and it exits 2,
      like `erase` (the fallback is now one helper, `_write_or_print`).
 7. **T3:** stated in README Limits; anchoring stays in v0.2.
+
+---
+
+## 023 — Compliance review fixes (docs/COMPLIANCE.md)
+
+**Status:** Decided by the user (2026-12-10): took Claude's recommendation on C1, C2 and C3.
+Built test-first in `tests/test_compliance.py` (13 tests); 356 tests pass.
+
+The `compliance-review` skill read the tool against GDPR's text (not legal advice). It found
+one claim that could be false: the CLI said "send the confirmation, the report is closed"
+**for every run**, including incomplete ones and ones with records still waiting for a human.
+
+| Item | Decision | Built |
+|---|---|---|
+| **C1** what the confirmation may say | A fourth status, `complete_pending_review`: Verify passed but name-only records or near-copy questions wait for a human. Its confirmation **states the count** and promises a follow-up. `incomplete` and `nothing_found` get **no confirmation file**, and the CLI says "Don't send a confirmation". | `report.status`, `report.pending`, `report.awaiting_review`, `cli.erase` |
+| **C2** restored snapshots | Build `rescreen` now: the upload gate (018) run over a whole collection, dry run first, `--apply` deletes/redacts and compacts. Same lock as `index` and `erase` (E21). | `rescreen.py`, `cli.rescreen` |
+| **C3** records a law says to keep | Warn now (README: point `--sources` at RAG copies, never the system of record). Exempting records inside the tool (Art. 18 restriction) in v0.2. | README only |
+| C4 "no personal data" | Reworded: no identifiers, but pseudonymous personal data to the company (ticket link, operator). | README |
+| C5 telling the person | The report header records `suppressed`; the confirmation then explains the coded token and how to have it removed. | `report.start`, `report.confirmation` |
+| C6–C9, C11 | README: retention guidance, the Art. 12(3) extension, `followup --event recipient_notified=…` (tested, no code change), operator is personal data, card numbers and health data out of scope. | README |
+
+**Why C1 matters most:** the confirmation goes to the person. Telling them their data is gone
+while, on the benchmark, about 6 records per request still wait for a reviewer would be the
+one statement in the tool that isn't true. The alternatives were: `complete` requires zero
+pending reviews (honest, but every real run would end "incomplete", and the status would stop
+meaning anything); or keep `complete` and only change the wording (the status in the report
+would still overclaim).
+
+**C2 behaviour to know:** `rescreen` follows the gate's rules exactly, so a record with no
+owner tag that holds an erased person's email is *redacted*, not deleted, as for an upload.
+
+**Changed by this:** `docs/example-report.jsonl` was made before C1/C5 (its status says
+`complete` while it lists 11 records for review). Regenerate it with
+`benchmark example-report`.
 
 ---
 

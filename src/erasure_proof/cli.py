@@ -673,6 +673,7 @@ def erase_cmd(
             operator=(operator or "").strip() or None,
             received=received_on,
             resumed=interrupted,
+            suppressed=suppress,
         )
     except report.ReportError as e:
         # The erasure itself has already happened; only the report was refused.
@@ -682,15 +683,31 @@ def erase_cmd(
         raise typer.Exit(1) from e
     path = _write_or_print(r, report_dir, "erasure")
     report.end_journal(report_dir, ticket)
-    (path.with_suffix(".confirmation.txt")).write_text(report.confirmation(r), encoding="utf-8")
     c.print(f"\nDeletion report: {escape(str(path))}")
     c.print(f"Root hash: [bold]{r.root}[/]")
     if received_on is not None:
         c.print(f"Request received {received_on}: {report.days_used(received_on)} days used.")
-    c.print(
-        "Send the root hash with the erasure confirmation, to the person and the DPO "
-        f"(text in {escape(path.with_suffix('.confirmation.txt').name)}). The report is now closed."
-    )
+    state = r.entries[-1]["data"]["status"]
+    if state not in report.CONFIRMABLE:
+        # COMPLIANCE C1: an unfinished erasure must never be confirmed to the person.
+        c.print(
+            f"[bold red]Don't send a confirmation[/]: the run is {state.replace('_', ' ')}. "
+            f"Fix what the report lists and re-run with --ticket {escape(ticket)}."
+        )
+    else:
+        conf = path.with_suffix(".confirmation.txt")
+        conf.write_text(report.confirmation(r), encoding="utf-8")
+        n = report.awaiting_review(r)
+        if n:
+            verb = "awaits" if n == 1 else "await"
+            c.print(
+                f"[yellow]{report.records(n)} {verb} review[/] by a person; the confirmation "
+                "says so. Record the decisions with `erasure-proof followup`."
+            )
+        c.print(
+            "Send the root hash with the erasure confirmation, to the person and the DPO "
+            f"(text in {escape(conf.name)}). The report is now closed."
+        )
     if key is None:
         c.print(f"  [yellow]No content hashes[/]: set {report.CONTENT_KEY_ENV} (listed as a gap).")
 
@@ -773,6 +790,55 @@ def rotate_suppression_key(suppression: SuppressionPath = DEFAULT_SUPPRESSION) -
     ui.console().print(
         f"New entries now use key version {version}; older versions are kept for matching."
     )
+
+
+@app.command(
+    epilog="Example:  erasure-proof rescreen            (then again with --apply)",
+)
+def rescreen(
+    ctx: typer.Context,
+    apply: Annotated[
+        bool, typer.Option("--apply", help="Delete and redact. Without it, only list.")
+    ] = False,
+    qdrant_url: QdrantUrl = LOCAL_QDRANT,
+    collection: Collection = "documents",
+    suppression: SuppressionPath = DEFAULT_SUPPRESSION,
+) -> None:
+    """Screen a whole collection against the suppression list, e.g. after restoring a snapshot.
+
+    A restored snapshot skips the upload gate and brings erased people back (COMPLIANCE C2).
+    This applies the gate to every record already there: blocked records are deleted, strong
+    identifiers redacted, name-only matches listed for a human. Record it in the erasure's
+    report with `followup --event snapshot_restored=<name>`.
+    """
+    from erasure_proof import rescreen as rs
+    from erasure_proof.suppress import SuppressionList
+
+    if apply:
+        _exclusive(ctx, suppression)  # E21: same lock as index and erase
+    c = ui.console()
+    gates = SuppressionList(suppression).gates()
+    if not gates:
+        c.print("The suppression list is empty: nothing to screen for.")
+        return
+    store = QdrantStore.connect(qdrant_url, collection)
+    if not store.client.collection_exists(collection):
+        raise typer.BadParameter(f"no collection {collection!r} at {qdrant_url}; run `index`")
+    with ui.working(c, f"Screening {store.count()} records..."):
+        found = rs.rescreen(store, SentenceTransformerEmbedder(), gates, apply=apply)
+    for chunk_id in found.review:
+        c.print(f"  review  {chunk_id}  (a name of an erased person, no strong identifier)")
+    from erasure_proof.report import records
+
+    hit = len(found.blocked) + len(found.redacted)
+    verb = ("Deleted or redacted" if apply else "Would delete or redact") + f" {records(hit)}"
+    c.print(
+        f"{verb} of {len(gates)} erased people in {escape(store.location)} "
+        f"({len(found.blocked)} delete, {len(found.redacted)} redact); "
+        f"{len(found.review)} for review."
+    )
+    if hit and not apply:
+        c.print("Run again with --apply to remove them.")
 
 
 @app.command(

@@ -1,7 +1,7 @@
 # Erasure Proof
 
 Erase one person from a RAG system, check that nothing about them can still be retrieved,
-and write a deletion report that proves it without containing them.
+and write a deletion report that proves it without naming them.
 
 A GDPR Art. 17 request ("delete everything you hold about me") is hard for a RAG system: the
 person is in the vector database, the source files it was built from, the query log, the answer
@@ -50,7 +50,7 @@ Verify   attack the result: Find again, the old vectors as queries, the question
          would ask, and an independent name check with spaCy. Up to 3 rounds.   (015, 012)
 Compact  rewrite the segments, so deleted points leave the disk, not only the index.  (017)
 Suppress add the person to a keyed-hash list; every later upload is screened.         (018)
-Report   a hash-chained report with no personal data; its root goes to the person.    (005)
+Report   a hash-chained report with no identifiers; its root goes to the person.      (005)
 ```
 
 ## Quick start
@@ -78,6 +78,9 @@ uv run erasure-proof erase ... --apply --ticket DSR-2026-0042   # shows the plan
 
 # Check a report, and that it is the original (the root that was sent out)
 uv run erasure-proof verify-report data/runtime/reports/<id>.jsonl --root <root hash>
+
+# After restoring a Qdrant snapshot: re-apply every erasure (dry run, then --apply)
+uv run erasure-proof rescreen
 ```
 
 Useful `erase` options:
@@ -91,7 +94,7 @@ Useful `erase` options:
 | `--no-suppress` | Don't add the person to the suppression list. |
 | `--max-share` | Refuse `--apply` if the plan touches more than this share of any one store (the documents, the cache, the query log or a source folder; default 0.2, and more than 10 records). A blank or junk identifier would match everything (021, B2). |
 | `--yes` | Don't ask before erasing. Only a terminal is ever asked: scripts and CI never are (020). |
-| `--received YYYY-MM-DD` | When the request arrived. The report records it and the days used (GDPR gives one month). |
+| `--received YYYY-MM-DD` | When the request arrived. The report records it and the days used (GDPR Art. 12(3): one month, extendable by two more if the person is told within the first). |
 | `--operator` | Who ran it, for the report. Default: your login name @ this computer (`ERASURE_PROOF_OPERATOR`). |
 
 If nothing matches the identifiers, the run stops with **"Search completed: nothing found."**
@@ -109,6 +112,23 @@ identifiers**: a hash the company can match back to the person is still personal
 emails are easy to guess. Before writing, every ID is screened against the person and the
 whole report is scanned; a report that would contain an identifier is refused.
 
+**It is still personal data to you.** Your ticket ID links the report to the person, and
+`operator` is an employee's login. So inside the company the report is *pseudonymous*
+personal data (GDPR Recital 26), not anonymous: keep it under access control like the ticket.
+
+The report's `status` says what you may tell the person (COMPLIANCE C1):
+
+| Status | Meaning | Confirmation |
+|---|---|---|
+| `complete` | Verify passed, nothing left for a human | Written; send it |
+| `complete_pending_review` | Verify passed, but name-only records or near-copy questions wait for a human | Written, **and it says how many records await review**; record the decisions with `followup` |
+| `incomplete` | Verify failed, or a file couldn't be scanned | **Not written.** Fix what the report lists and re-run with the same ticket |
+| `nothing_found` | The identifiers matched nothing (usually a typo) | **Not written** |
+
+If the person was added to the suppression list, the confirmation also tells them so: a
+one-way coded token is kept so their data doesn't come back, and how to have it removed
+(GDPR Art. 12–14). The report header records it (`suppressed`).
+
 - **Send the root hash with the erasure confirmation**, to the person and the DPO. The chain
   alone only proves the file is consistent: whoever can edit it can recompute every hash. Their
   copy of the root proves which report is the original. `erase` writes the text to send next
@@ -122,18 +142,19 @@ whole report is scanned; a report that would contain an identifier is refused.
 
 **Example:** [docs/example-report.jsonl](docs/example-report.jsonl) is one real run on the
 synthetic dataset (one person, all four stores, no reviewer): 27 actions, 3 probes, 8 gaps,
-including 11 name-only records left for review. It verifies with the root in
+including 11 name-only records left for review, so its status is `complete_pending_review`
+and its confirmation says 12 records (with one open near-copy question) await review. It verifies with the root in
 [docs/example-report.confirmation.txt](docs/example-report.confirmation.txt). One action entry:
 
 ```json
-{"seq": 1, "type": "action", "ts": "2026-12-01T14:51:47+00:00",
+{"seq": 1, "type": "action", "ts": "2026-12-10T12:31:54+00:00",
  "data": {"round": 1, "location": "qdrant:benchmark", "chunk_id": "doc-1683#0",
           "point_id": "16fea215-8b13-5265-965b-8b02b5a91963",
           "action": "delete", "reason": "person owns the document",
           "matches": [{"source": "content", "kind": "email", "rule": "given", "confidence": "high"},
                       {"source": "metadata", "kind": "customer_id", "rule": "owner_tag", "confidence": "high"}, "..."],
           "content_hash": "494b634b…"},
- "prev": "a52cad80…", "hash": "44bde810…"}
+ "prev": "71adf890…", "hash": "41bf0ab4…"}
 ```
 
 The example's content hashes use a public demo key (`benchmark example-report`), never a real one.
@@ -175,6 +196,10 @@ The example's content hashes use a public demo key (`benchmark example-report`),
   hold personal data, so this happens quickly. The report lists it as a gap.
 - **Snapshots are copies no delete touches.** The tool lists them and never deletes them:
   backups are the operator's call, and some are kept for legal reasons. The report names them.
+- **After restoring a snapshot or backup, run `erasure-proof rescreen`.** A restore skips the
+  upload gate and brings every erased person in it back. `rescreen` applies the suppression
+  list to the whole collection (a dry run first, then `--apply`), and you record it in the
+  erasure's report with `followup --event snapshot_restored=<name>` (COMPLIANCE C2).
 - **The suppression list is pseudonymous personal data.** It exists only so the erasure is
   honoured when the person's data is uploaded again, and holds the minimum for that: keyed
   HMAC tokens of their identifiers and an optional f/m. Keep its key in your secret store
@@ -201,6 +226,19 @@ The example's content hashes use a public demo key (`benchmark example-report`),
   If the interrupted run had already erased something and the re-run finds nothing left, the
   report closes as complete (once Verify passes), not "nothing found". If it died before
   changing anything, "nothing found" is still treated as a possible typo.
+- **Point `--sources` at the RAG's copies, never at your system of record.** `--sources`
+  redacts the files themselves. Invoices, contracts and other records a law says you must keep
+  (GDPR Art. 17(3)(b); in Germany, for example, HGB §257 and AO §147) must not be altered.
+  Erase them from the RAG and keep the original where it is. Exempting such records inside
+  the tool is planned for v0.2 (COMPLIANCE C3).
+- **How long to keep what the tool writes** (GDPR Art. 5(1)(e)). Reports and confirmations:
+  as long as you may have to prove the erasure, typically your limitation period for claims.
+  Suppression entries: until lifted, reviewed every few years. A leftover `.inprogress`
+  journal: until that run is finished or explained, then delete it (COMPLIANCE C6).
+- **Tell the recipients.** GDPR Art. 19 says to tell everyone you passed the data to. Record
+  each with `followup --event recipient_notified=<organisation>` (COMPLIANCE C8).
+- **The operator is personal data too.** Each report holds the operator's login. Tell your
+  staff, or pass a role with `--operator` (COMPLIANCE C9).
 - **Upload whole documents in one call.** The gate links a name to the email in the same
   document only within one upload (019).
 - **The tool holds no keys and phones home to nobody.** Embeddings and answers run locally.
@@ -235,6 +273,8 @@ The example's content hashes use a public demo key (`benchmark example-report`),
   (`+44 …`) are matched in their own country's format.
 - The query log is rewritten under a lock (`<log>.lock`). A program that appends without
   taking it is covered too, except for a write in the instant before the file is swapped.
+- Answers the RAG already gave to other users can't be taken back (GDPR Art. 17(2)).
+- Card numbers (PCI) and health data aren't identifier kinds: the tool doesn't search for them.
 - The dataset is synthetic: Faker names, templates, and a 4B model paraphrasing the prose.
   Real documents will be messier, especially German ones.
 

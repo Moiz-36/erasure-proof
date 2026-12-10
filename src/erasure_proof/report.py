@@ -283,6 +283,7 @@ def start(
     operator: str | None = None,
     received: date | None = None,
     resumed: Mapping[str, str] | None = None,
+    suppressed: bool | None = None,
 ) -> Report:
     r = Report()
     data: dict[str, Any] = {
@@ -298,6 +299,8 @@ def start(
         data["resumes_interrupted_run"] = dict(resumed)
     if content_key_id:
         data["content_key_id"] = content_key_id
+    if suppressed is not None:  # COMPLIANCE C5: the person is told a token of them is kept
+        data["suppressed"] = suppressed
     if previous is not None:
         data["previous_report_id"] = previous.report_id
         data["previous_root"] = previous.root
@@ -317,6 +320,7 @@ def from_run(
     operator: str | None = None,
     received: date | None = None,
     resumed: Mapping[str, str] | None = None,
+    suppressed: bool = False,
 ) -> Report:
     """Build and close the report of one erasure run.
 
@@ -337,6 +341,7 @@ def from_run(
             if resumed
             else None
         ),
+        suppressed=suppressed,
     )
     for n, rnd in enumerate(run.rounds, 1):
         for s in rnd.plan.steps:
@@ -410,11 +415,24 @@ def from_run(
 _THRESHOLDS = {"similarity": SIMILARITY_THRESHOLD}
 
 
+PENDING_REVIEW = "complete_pending_review"
+CONFIRMABLE = ("complete", PENDING_REVIEW)  # COMPLIANCE C1: only these get a confirmation
+
+
 def status(run: Run) -> str:
-    """'complete', 'incomplete' or 'nothing_found' (FINDINGS E1): what the confirmation may say."""
+    """What the confirmation may say (FINDINGS E1, COMPLIANCE C1): 'complete',
+    'complete_pending_review' (Verify passed, but records still wait for a human),
+    'incomplete' or 'nothing_found'."""
     if run.nothing_found:
         return "nothing_found"
-    return "complete" if run.complete else "incomplete"
+    if not run.complete:
+        return "incomplete"
+    return PENDING_REVIEW if pending(run) else "complete"
+
+
+def pending(run: Run) -> int:
+    """Records a human still has to decide on: name-only hits and open near-copy questions."""
+    return len({(h.location, h.chunk_id) for h in run.review}) + len(run.open_questions)
 
 
 def gaps(run: Run, has_content_key: bool) -> list[dict]:
@@ -543,14 +561,43 @@ def lifted(ticket_id: str, entries: Sequence[Any], operator: str | None = None) 
     return r
 
 
+def awaiting_review(r: Report) -> int:
+    """How many records of a closed erasure report still wait for a human (COMPLIANCE C1)."""
+    kinds = ("review_pending", "near_copy_open")
+    return sum(
+        e["data"].get("count", 0)
+        for e in r.entries
+        if e["type"] == "gap" and e["data"].get("kind") in kinds
+    )
+
+
 def confirmation(r: Report) -> str:
-    """The text to send with the erasure confirmation, to the person and the DPO."""
-    return (
+    """The text to send with the erasure confirmation, to the person and the DPO.
+    Only for a confirmable status (COMPLIANCE C1); pending reviews are stated, not hidden."""
+    text = (
         f"Erasure report {r.report_id} for request {r.entries[0]['data']['ticket_id']}\n"
         f"Root hash: {r.root}\n\n"
         "Keep this. It identifies the original deletion report: if the report is ever "
         "questioned, this hash shows which version is genuine.\n"
     )
+    if r.entries[0]["data"].get("suppressed"):
+        text += (
+            "\nSo that your data does not come back in later uploads, we keep a one-way coded "
+            "token of the identifiers you gave us on a suppression list. It can't be read back "
+            "into your details. If you want it removed (for example, if you become a customer "
+            "again), contact us and quote the request number above.\n"
+        )
+    n = awaiting_review(r)
+    if n:
+        text += (
+            f"\n{records(n)} that may mention you still await review by a person. "
+            "You will receive a follow-up report with its own root hash once they are decided.\n"
+        )
+    return text
+
+
+def records(n: int) -> str:
+    return f"{n} record" if n == 1 else f"{n} records"
 
 
 # ---- checking -----------------------------------------------------------------------------
