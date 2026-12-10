@@ -89,7 +89,15 @@ Useful `erase` options:
 | `--answers` | Verify also checks generated answers (Ollama, about 25 s more per request). Off by default (015.3). |
 | `--names` | Verify's independent name check with spaCy (`uv sync --group ner`). 0 false alarms on the benchmark, and it caught 5 mentions Find missed (012). |
 | `--no-suppress` | Don't add the person to the suppression list. |
+| `--max-share` | Refuse `--apply` if the plan touches more than this share of any one store (the documents, the cache, the query log or a source folder; default 0.2, and more than 10 records). A blank or junk identifier would match everything (021, B2). |
 | `--yes` | Don't ask before erasing. Only a terminal is ever asked: scripts and CI never are (020). |
+| `--received YYYY-MM-DD` | When the request arrived. The report records it and the days used (GDPR gives one month). |
+| `--operator` | Who ran it, for the report. Default: your login name @ this computer (`ERASURE_PROOF_OPERATOR`). |
+
+If nothing matches the identifiers, the run stops with **"Search completed: nothing found."**
+That's usually a typo. A terminal is asked whether to write a "nothing found" report anyway;
+a script needs `--yes`. A phone given without its area code is accepted with a warning: it
+can't match a number written with one.
 
 ## The deletion report
 
@@ -132,8 +140,36 @@ The example's content hashes use a public demo key (`benchmark example-report`),
 
 ## Running it for real: what you need to know
 
+- **Protect Qdrant.** A Qdrant anyone on the network can reach lets them read every document,
+  or put an erased person back after the report is closed. Enable an API key in Qdrant and set
+  `QDRANT_API_KEY`; the tool sends it on every request. It's read from the environment only, not
+  a flag, so it doesn't end up in shell history. Use an `https://` URL for any Qdrant that isn't
+  on this machine. `erasure-proof doctor` warns about a remote Qdrant with no key, or a key over
+  plain http.
+- **Keys must be long.** `ERASURE_PROOF_CONTENT_KEY` must be at least 32 bytes (64 hex
+  characters); a shorter one is refused (T7).
+- **The embedding model is pinned** to the revision the benchmarks were measured with (T9). Set
+  `HF_HUB_OFFLINE=1` in production, so the model comes from the local cache and nothing is
+  downloaded at erasure time.
+- **Personal data stays out of logs.** `find --show-matches` is refused when the output isn't a
+  terminal (a pipe, a file, CI) unless you add `--force`. In that case the person's identifiers
+  in the names of unscanned files are shown as `[...]` (T11).
+- **Back up the keys with the list.** A lost suppression key leaves its entries unmatchable,
+  and a lost content key leaves old reports' hashes unlinkable. Keep both in the secret store
+  and its backups.
+- **Exit codes.** `erase` exits 1 when it stopped before changing anything (fix the cause,
+  re-run). It exits 2 when it stopped partway, or when the report file couldn't be written:
+  re-run the same command with the same ticket to finish, and its report says it resumed.
+- **A dropped connection is retried.** Every Qdrant call the tool makes is safe to repeat, so a
+  lost connection, a timeout or a busy server (429, 502, 503, 504) is retried up to 3 times,
+  waiting about 0.5 s then 1 s. If Qdrant stays down, the run stops; re-run it to finish
+  (the journal records the interruption).
 - **A Qdrant delete doesn't remove data from disk.** Points are only marked deleted until the
   segment is vacuumed. The tool compacts every collection it changed after each erasure (017).
+- **If an erasure is killed during compaction**, the collection keeps the lowered vacuum
+  settings, so every write vacuums. `doctor` warns and prints the fix; the next erasure puts
+  Qdrant's defaults back. If compaction or the snapshot listing fails, the report lists it as a
+  gap instead of the run crashing.
 - **The write-ahead log keeps the original writes** until about `wal_capacity_mb` (32 MB by
   default) of later writes rotate it out. Set a small `wal_capacity_mb` on collections that
   hold personal data, so this happens quickly. The report lists it as a gap.
@@ -146,6 +182,25 @@ The example's content hashes use a public demo key (`benchmark example-report`),
   can't be rotated the usual way, because the identifiers are gone and can't be re-hashed:
   `erasure-proof rotate-suppression-key` starts a new version for new entries and keeps the old
   ones for matching. **A lost suppression key means its entries can no longer be matched.**
+- **The key file must be private.** Without the environment variable, the key lives in a file
+  next to the list (`<list>.key`), created mode 600. On Linux and macOS, a key file other users
+  can read is refused, because key plus list answers "was this person erased?". Key files made
+  by v0.1.0 got the default mode: run `chmod 600 <list>.key` once after upgrading.
+- **Lifting a suppression.** If an erased person comes back (a new contract), their new
+  documents stay blocked until the block is lifted:
+  `erasure-proof lift-suppression --email <their email> --ticket <ticket>`. Every entry sharing
+  one of the given identifiers goes; a name alone is refused. It writes its own report.
+- **The person is suppressed before anything is erased.** If a run dies halfway, they're
+  suppressed but not fully erased, so the next `index` can't bring them back. Re-run the same
+  `erase` to finish; it won't add them twice.
+- **An interrupted run is recorded.** From the first change until its report is written, a run
+  keeps a journal in the report folder (`<hash of the ticket>.inprogress`: ticket, start time,
+  operator; no personal data). If the run dies, the journal stays. Re-running with the same
+  ticket finishes the job, and its report's header says which run it resumed
+  (`resumes_interrupted_run`). A leftover `.inprogress` file means a run with no report.
+  If the interrupted run had already erased something and the re-run finds nothing left, the
+  report closes as complete (once Verify passes), not "nothing found". If it died before
+  changing anything, "nothing found" is still treated as a possible typo.
 - **Upload whole documents in one call.** The gate links a name to the email in the same
   document only within one upload (019).
 - **The tool holds no keys and phones home to nobody.** Embeddings and answers run locally.
@@ -158,6 +213,28 @@ The example's content hashes use a public demo key (`benchmark example-report`),
 - A paragraph with no identifier at all ("She was charged twice") in an untagged document is
   de-linked by redacting the header, not deleted (019).
 - Freed blocks in the filesystem or SSD are out of scope, as for any database.
+- The tool doesn't decide **who** may run an erasure or **whether** a request is genuine.
+  Anyone with CLI and Qdrant access can erase anyone, and checking the requester's identity
+  is the company's request process. The `--ticket` links the report to that check. The
+  report's `operator` is what the computer says (or `--operator`), not a verified identity.
+- The root hash proves which report is the original only once it has been sent. Until then,
+  an insider could replace the report with a consistent fake. Timestamping the root
+  (OpenTimestamps) is planned for v0.2.
+- Source folders: text formats only (`.txt .md .csv .json .html .eml …`), up to 20 MB a file,
+  read as UTF-8, else Windows-1252, else Latin-1, and written back in the same encoding (B3).
+  A PDF, Word file, symlink or larger file is listed in the report as not scanned, and the run
+  is marked incomplete (021, T14).
+- The answers probe asks an LLM, and a planted document can tell it not to repeat contact
+  details (prompt injection, T8). It is never the only check: the identifier, similarity and
+  names probes read the stored records themselves, so a fooled LLM can't pass a store that
+  still holds the person.
+- Look-alike letters from Cyrillic and Greek ("frеd@" with a Cyrillic е) are matched as the
+  Latin ones (T10). Letters from other scripts, text in images and deliberately mangled
+  spellings can still get past Find and the re-upload gate.
+- A national phone number (`0151 …`) is read as German. Numbers given in international form
+  (`+44 …`) are matched in their own country's format.
+- The query log is rewritten under a lock (`<log>.lock`). A program that appends without
+  taking it is covered too, except for a write in the instant before the file is swapped.
 - The dataset is synthetic: Faker names, templates, and a 4B model paraphrasing the prose.
   Real documents will be messier, especially German ones.
 

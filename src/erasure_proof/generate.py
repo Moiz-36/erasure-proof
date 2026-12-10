@@ -14,6 +14,7 @@ import urllib.request
 from collections.abc import Sequence
 from typing import Protocol
 
+from erasure_proof.errors import ErasureProofError
 from erasure_proof.records import Chunk
 
 DEFAULT_MODEL = "llama3.1:8b"  # DECISIONS.md 007
@@ -56,9 +57,9 @@ class OllamaGenerator:
             with urllib.request.urlopen(f"{self.url}/api/tags", timeout=10) as response:
                 names = {m["name"] for m in json.loads(response.read()).get("models", [])}
         except urllib.error.URLError as e:
-            raise RuntimeError(f"Could not reach Ollama at {self.url} ({e.reason}).") from e
+            raise ErasureProofError(f"Could not reach Ollama at {self.url} ({e.reason}).") from e
         if self.model not in names and f"{self.model}:latest" not in names:
-            raise RuntimeError(
+            raise ErasureProofError(
                 f"Ollama has no model {self.model!r}; run `ollama pull {self.model}`."
             )
 
@@ -81,7 +82,7 @@ class OllamaGenerator:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 return json.loads(response.read())["response"].strip()
         except urllib.error.URLError as e:
-            raise RuntimeError(
+            raise ErasureProofError(
                 f"Could not reach Ollama at {self.url} ({e.reason}). "
                 f"Is it running, and has `ollama pull {self.model}` been done?"
             ) from e

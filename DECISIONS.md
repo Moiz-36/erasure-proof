@@ -1024,8 +1024,8 @@ are still spread, because they carry the first name.
 
 ## 020 — Ask a person before `erase --apply`; never ask a script
 
-**Status:** Proposed (2026-12-08). Built in `cli.erase_cmd` (`_interactive()`), tested in
-`tests/test_cli_friendly.py`. Waiting for the user's decision.
+**Status:** Decided by the user (2026-12-08): option (c), ask only at a terminal, as built.
+Built in `cli.erase_cmd` (`_interactive()`), tested in `tests/test_cli_friendly.py`.
 
 **The question:** `erase --apply` deletes and redacts records and then writes a closed report.
 There is no undo. Should the CLI ask before it does that, and if it asks, when?
@@ -1058,6 +1058,503 @@ between is still handled (the "stale" retry in 014).
 **Not built:** answering the near-copy question ("delete the whole document?", 014.1)
 interactively. `erase_person` already takes an `ask_delete` callback, so it could be wired to a
 prompt later. For now, near-copies keep the redacted copy, as decided in 014.1.
+
+---
+
+## 021 — Hardening after the attack report (2026-12-08)
+
+**Status:** Decided by the user (2026-12-08): limits kept as built. All built and tested (`tests/test_attack.py`, 31 tests).
+Waiting for the user's decision on the numbered choices.
+
+**Why:** an adversarial agent broke the tool eight ways. The worst: `--email ""` made every
+record "the person", and `erase --apply` redacted all 50 of 50 records. A script that builds
+the command from a CRM row with an empty column would do exactly this.
+
+**Choices built (each is a default you can change):**
+
+1. **Junk identifiers are rejected in `Profile`.** Every value is cleaned first (NFC, zero-width
+   characters removed, outer spaces stripped). A name part needs a letter. An email needs
+   `x@y.z`, a phone 6 or more digits, a customer ID 3 or more characters, and an IBAN the
+   IBAN shape. Alternative: drop bad values silently and go on. Rejected, because the caller
+   should know their input was broken.
+2. **A second net: `erase --apply` refuses a plan that touches more than 20% of the vector
+   store and more than 10 records** (`--max-share`, default 0.2). The dry run shows the same
+   warning. The floor of 10 records keeps small test stores working. Alternative: an
+   absolute cap. Rejected, because it doesn't scale with the store.
+3. **The report never holds a point ID for a scrubbed chunk ID.** `point_id` is a uuid5 under
+   a namespace that's public in the code, so for a chunk ID containing an email it's a
+   recomputable hash of that email. That broke 005's "no hashes of identifiers". The keyed
+   `id-hmac:` chunk ID still lets the company find the record. Alternative: a keyed point
+   ID. Not needed, since it would duplicate what the chunk ID already gives.
+4. **What can't be read is listed, and the run is then incomplete.** Source folders: every
+   common text format is read (`.txt .md .csv .json .html .eml …`), UTF-8 with a Latin-1
+   fallback, and each file is written back in its own encoding. Symlinks are never followed.
+   Everything else goes to a `not_scanned` gap with its path (scrubbed), and `complete` is
+   false: a file nobody looked at can't be called clean. Alternative: skip quietly, which is
+   the old behaviour that let a `.md` file survive while the report said complete.
+5. **Phones: the country comes from the number.** `+44 …` and `0044 …` are read exactly
+   (calling codes are prefix-free). A national number (`0151 …`) is still taken as German,
+   and only German numbers get national variants. Brackets are allowed:
+   `(0151) 2215279`, `+49 (151) …`. **Key compatibility:** German keys stay national numbers,
+   so existing suppression entries still match. Other countries key as code + number, which
+   is what `+44 …` already gave.
+6. **Matching runs on NFC text without zero-width characters,** with spans mapped back to the
+   original, so a redaction removes exactly the original characters (the invisible ones
+   included). Done in Find, the suppression gate and the names probe's identifier check.
+7. **The query log can't crash a run or lose a question.** A line that isn't a JSON row is
+   still a record: its raw text is scanned and can be deleted or redacted. Appends and
+   rewrites share a lock file (`<log>.lock`). A writer that ignores the lock is still covered:
+   lines appended during a rewrite are carried over. Only an append in the last instant
+   before the file swap could be lost, and the README says so.
+8. **`verify-report` never crashes on a malformed file:** it reports it as invalid.
+
+**Unchanged by all this:** the Find benchmark's results are byte-identical (97% recall, 0
+false positives at high). The suite went from 160 to 191 tests.
+
+---
+
+## 022 — Fixing docs/FINDINGS.md, test-first
+
+**Status:** Partly decided by the user (2026-12-08). One section per finding as it's fixed;
+each fix has a failing test first, in `tests/test_findings.py`.
+
+**The user's decisions (2026-12-08):**
+
+| Item | Decision | Built? |
+|---|---|---|
+| E1 nothing found | As built (refuse a script, ask a person, `--yes` writes it), **with the wording "Search completed: nothing found."** | Built (`cli.NOTHING_FOUND`) |
+| E2 exit code 2 | Yes: 2 = data erased but the report file failed | Built |
+| E12–E14 encodings | Yes: escapes decoded in every text, quoted-printable included | Built |
+| E26 key ID | Yes | Built |
+| T2 operator | `getuser()@hostname` in the report header, overridable with `--operator` | Built |
+| T3 anchoring | In v0.2 (OpenTimestamps); the limit is stated now | README Limits |
+| F3 order | Add the suppression entry **before** applying | Built |
+| E16 unblock | Yes: a way to lift a suppression, tied to a ticket, with its own report | Built (`lift-suppression`) |
+| E27 request date | Yes, optional `--received YYYY-MM-DD`; the report shows days used | Built |
+| 021 limits | **Keep** as built: 6 phone digits, 3-character customer IDs, 20% / 10-record guard | Built |
+| E3 phone without area code | **Option C: accept it and warn** ("can't match anything written with an area code"), not refuse. Claude recommended A (refuse); the user chose C. The run then ends in E1's "nothing found" flow if nothing matches | Built (`Profile.warnings`) |
+
+**Decided later the same day:** E21 **as built**: `index` and `erase --apply` share the
+suppression list's lock for the whole command (Claude's recommendation over re-screening
+before the write, which only narrows the race). E11 **as built**: at most 100 identifiers of
+one kind per request.
+
+T12 **decided** (Claude's recommendation): `SuppressionList.add` refuses `mode="plain"`, so the
+list never holds a readable profile. A leaked list would otherwise name exactly the people who
+asked to be forgotten. The cost: typo-tolerant blocking is gone, since hashes only match
+exactly. Plain entries already in a list are still read and keep blocking, and the
+benchmark's plain comparison builds `ProfileGate`s in memory. Built test-first
+(`test_T12_*`); 268 tests pass.
+
+Nothing in 022 is open now.
+
+### B1 — A question split in two by the query-log rewrite
+
+**Problem** (a bug I added in 021): the rewrite carries over lines appended after its snapshot,
+by reading the file from the snapshot's length. If another program was halfway through writing
+a line when the snapshot was taken, that line came back as two broken records.
+
+**Built:** the snapshot ends at its last newline. A cut-off line is read again with the tail,
+once the writer has finished it. A last line that is complete but has no newline is still kept
+(it's read with the tail). Two tests: the reproduced split, and the unterminated last line. The
+second was checked by breaking the tail handling on purpose: it fails, so it guards the edge.
+No choice for you here: there's one correct behaviour.
+
+### E1 — "Nothing found" is not an erasure
+
+**Problem:** a typo in the email (`fred.hernadez@…`) matched nothing, and the run closed as
+**COMPLETE**. The confirmation would tell the person and the DPO they were erased while every
+record about them was still there. Found by edge-case enumeration (P0) and the threat model
+(false attestation).
+
+**Built:**
+1. `Run.nothing_found`: no round had anything to delete or redact. Such a run is never
+   `complete`.
+2. The report's close entry gains `status`: `complete`, `incomplete` or `nothing_found`.
+   `complete` stays for old readers. A `nothing_found` gap tells the reader to check the
+   identifiers before confirming anything.
+3. `erase --apply` with an empty plan: **a script is refused** (exit 1, no report), **a terminal
+   is asked** "Write a 'nothing found' report anyway? [y/N]", and **`--yes` writes it**. The dry
+   run already says "Nothing found" with the same hint.
+
+**Options considered:**
+- (a) Write the report quietly, marked `nothing_found`. It's honest, but a script would still
+  produce a closed report from a typo, and someone may forward it unread.
+- (b) **Refuse unless confirmed (built, recommended).** A typo stops the run. A deliberate "we
+  hold nothing on this person" answer (which Art. 15/17 requests do get) takes one `--yes`.
+- (c) Always refuse. Then the company can't document a true "we hold nothing" answer.
+
+**Why "found" means a delete or redact step:** name-only review hits don't count. They're left
+for a human and nothing is erased, so a run with only those is still "nothing found" (erased).
+The report lists them as `review_pending`, so they aren't hidden.
+
+### E2 (+F6) — The report can't be lost after the erasure
+
+**Problem:** the report was written only after the erasure, unguarded. With a report folder
+that couldn't be written, or a full disk, the run redacted the records and *then* crashed.
+That left data erased, no report and no root hash. A write cut off halfway left a partial file
+that also blocked its report ID for good.
+
+**Built:**
+1. **Pre-flight:** `report.check_writable(report_dir)` runs with the other checks, before
+   anything is deleted. A folder that can't be created or written stops the run with nothing
+   changed.
+2. **Atomic write:** the report goes to `<id>.jsonl.tmp` (fsynced), then is hard-linked into
+   place. `os.link` refuses to replace an existing file, so a closed report is still never
+   overwritten. Where hard links don't exist (FAT/exFAT, some network shares), it checks no
+   report has that name, then moves the file. A failure leaves no partial file and no
+   temporary file.
+3. **Fallback:** if the write still fails after the erasure (the disk filled meanwhile), the
+   CLI prints the root hash and every report line to stderr and **exits 2**, which means
+   partial: erased, but no report file. The operator can save the lines as the report; they
+   verify like any report.
+
+**Choice for you:** exit code **2 = "erased but not fully recorded"** is new. It's the first
+part of F16 (telling a safe failure from a partial one). Today a refused report (identifiers
+found in it) still exits 1 after an erasure; F16 will make that 2 as well. Alternative: one
+exit code for every failure, which is simpler but leaves a script unable to tell "nothing
+happened" from "data is gone but undocumented".
+
+### F1 — A failed redaction must never destroy the original file
+
+**Problem:** redacting a source file opened it with `"w"`, which empties the file before the
+new text is written. Any failure partway (a full disk, a crash, an encoding error) left the
+company's original document at 0 bytes, non-personal content included. Reproduced: a Latin-1
+file plus an unencodable character came out as `b''`.
+
+**Built:** `SourceFileStore.replace_chunks` writes `.<name>.erasure-tmp` beside the file,
+fsyncs it, and swaps it in with `os.replace` (atomic on one filesystem). On any failure the
+temporary file is removed and the original is untouched.
+
+**Known side effects (recorded, not hidden):**
+- If the process is killed between the write and the swap, a `.…erasure-tmp` file stays. It
+  holds only redacted text. The next run lists it as not scanned and marks itself incomplete,
+  so it's visible.
+- On Linux/macOS the swapped-in file gets default permissions, not the original's
+  (FINDINGS B8, open: it needs a test that runs on POSIX).
+
+No choice for you here: there's no safe alternative to writing beside the file and swapping.
+
+### F2 — Load the embedding model before the first delete
+
+**Problem:** the model loads lazily, on its first use. In `erase` that first use is re-embedding
+redacted records, which `apply` does *after* its deletes. Offline or out of memory, the run
+stopped there: reproduced on the test dataset, 3 of 50 records deleted, nothing redacted, no
+report, and a raw traceback.
+
+**Built:** `erase_person` embeds one short string before Find (`pipeline._load_model`). A
+failure becomes one line, "The embedding model could not be loaded (…). Nothing was changed.",
+exit code 1, no report. Two tests: the library raises with the store untouched, and the CLI
+prints the line with no traceback and no report file. Cost: one tiny embed per run; the model
+would be loaded anyway.
+
+No choice for you here: the model is needed later in every run with a redaction, so checking it
+first only moves the failure to where it is safe.
+
+### F4 — A compaction timeout after the erasure becomes a gap
+
+**Problem:** compaction runs last, after every delete and redaction. If Qdrant's optimizer
+hasn't finished within 300 s, `_wait_until_optimized` raised `TimeoutError`. That escaped
+`erase_person`, so an erasure that had already happened got no report, just a traceback.
+
+**Built:** `pipeline._compact` catches the `TimeoutError` for that store and records
+`physical: compaction not confirmed: … check later that the collection's status is green` in
+the run. The report lists it as a `physical` gap, the CLI prints it on the `disk` line, and
+snapshots are still listed. The vacuum thresholds are still put back (the existing `finally`).
+Two tests: the library returns a run with the gap and the snapshot list, and the CLI exits 0
+with the report file written and no traceback.
+
+**Decided (2026-12-09, user took Claude's recommendation): the timeout does not make the run "incomplete".** Status comes from Verify (nothing
+retrievable), and physical deletion is already reported as a gap even when it succeeds (the WAL
+line). The optimizer keeps going after the timeout and almost always finishes. The other option:
+count an unconfirmed compaction as incomplete, so the DPO doesn't confirm to the person until
+someone has checked the collection is green. That's stricter, but every slow server would then
+produce "incomplete" reports with nothing a re-run could fix (a re-run finds nothing, so it
+doesn't compact). Rejected for that reason.
+
+### E20, E24 + F17, E29 + T5 — Concurrency, temporal and permissions sections closed
+
+**E20 (two erasures appending at once).** Already prevented: since E21 every `erase` holds the
+suppression list's lock for the whole command, so a second run waits, then fails with "running",
+having appended nothing. `test_E20_*` pins it; with the lock line removed the test fails
+(mutation-checked). Library callers of `SuppressionList.add` hold the lock themselves, as for
+`lift`. No change to the code.
+
+**T5 / E29 (key file permissions).** Built: the first key file was already created 0600 (E19);
+a rotation now writes its temporary file 0600 too (it used `write_text`, so the default mode).
+Reading a key file that group or others can read raises: "run `chmod 600 <path>`, or keep the
+keys in ERASURE_PROOF_SUPPRESSION_KEYS". POSIX only: Windows reports 0o666 for every writable
+file, so there the check is skipped (ACLs are the Windows control). Keys from the environment
+skip it. Tests: the refusal (forced on, so it runs on Windows too), the environment bypass, and a
+POSIX-only test that a rotated file stays private. That last one is skipped on Windows and first
+runs in CI on Linux.
+
+**Decided (2026-12-09, user took Claude's recommendation): refuse, don't warn.** Key files made by v0.1.0 got the default mode (usually 0644),
+so after the upgrade every `erase` and `index` stops until `chmod 600` is run once (the message
+and README say so). The other option, a warning, keeps old setups running, but a warning in a
+nightly `index` log is one nobody reads, and the leak is exactly the people who asked to be
+forgotten.
+
+**E24 + F17 (an interrupted run leaves no trace).** Built: just before its first change (the
+suppression entry), `erase` writes `<report_dir>/<hash of ticket>.inprogress` (ticket, start
+time, operator; no personal data). The report removes it once written. If the run dies, it
+stays. A re-run with the same ticket prints "Resuming an interrupted run…", and its report header
+gets `resumes_interrupted_run: {started, operator}`. An earlier journal is never overwritten, so
+the earliest start is kept. A journal for another ticket is left alone. Recovery is still
+"run it again" (F3, idempotent); nothing is replayed from the journal. Four tests.
+
+Found while building it: the F2 model check ran inside `erase_person`, after the journal, so a
+model that couldn't load left a journal for a run that had changed nothing. The CLI now loads
+the model before the journal (`pipeline.load_model`, renamed from `_load_model`).
+
+**Decided (2026-12-09, user took Claude's proposal): a resumed run that finds nothing closes
+as complete, if the earlier run had changed something.** If the interrupted run had already
+erased everything, the re-run finds nothing. Before, E1's gate then asked for `--yes` (or
+refused in a script) and the report said `nothing_found` ("don't confirm an erasure"), which
+was wrong: the person was erased, just by the run before.
+
+Built with one guard Claude added when explaining it: the journal records `changed: true` just
+before the first record changes (`erase_person(before_change=…)`, called once, never when
+nothing is found). Only then does a re-run skip E1's gate and set `Run.resumes_erasure`, so
+"nothing found" becomes complete once Verify passes. A run that died *before* changing anything
+proves nothing, so a mistyped email on its re-run still hits E1's gate. Five tests, including
+that one; the completion rule is mutation-checked.
+
+### T1 — Authenticate to Qdrant; doctor flags an open one
+
+**Problem:** `QdrantStore.connect` passed only a URL, so the tool couldn't talk to a Qdrant with
+an API key, which pushes deployments toward an open one. Anyone who can reach an open Qdrant can
+read every document, or re-insert an erased person after the report is closed.
+
+**Built:** with `QDRANT_API_KEY` set, `connect` passes it to `QdrantClient(api_key=…)`, so every
+command and the benchmark send it. `doctor` has a new "Qdrant security" check: ok for in-memory
+and localhost; a **warning** for a remote Qdrant without a key ("anyone who can reach it can
+read every document…"), and for a key sent over plain `http://` ("can be read off the network";
+use https). Tests: the key is passed, no key without the variable, and 7 URL/key cases for
+doctor.
+
+**Decided (2026-12-09, user took Claude's recommendation), two changes from what FINDINGS suggested:**
+1. **No `--qdrant-api-key` flag, the environment only.** A flag puts the secret in shell
+   history, in `ps` output and in CI logs; the content key and suppression keys already come
+   from the environment the same way. Cost: one more variable to set.
+2. **doctor warns, it doesn't fail.** A Qdrant on a private Docker network (`http://qdrant:6333`)
+   is common and can be acceptable, and doctor can't see the network. A failure there would be
+   ignored once and then forever. The other option, fail, is stricter for a real internet-facing
+   server.
+
+### F8 — Retry a dropped Qdrant connection instead of stopping halfway
+
+**Problem:** a lost connection, a timeout or a restarting Qdrant during a large delete or scroll
+raised straight out of the run: part erased, no report.
+
+**Built:** every data call in `QdrantStore` (scroll, count, query, retrieve, upsert, delete by
+ID and by owner) goes through `_retry`: 3 tries, waits of about 0.5 s then 1 s with jitter
+(0.5–1×), on transport errors (`ResponseHandlingException`: no answer at all) and on 429, 502,
+503 and 504. Anything else (a 400, a 404, a bug) is raised at once. All of these calls are safe
+to repeat: point IDs are fixed (uuid5 of the chunk ID), deletes are by ID or filter, and a scroll
+page is fetched again from the same offset. If Qdrant stays down, the run still stops, and the
+E24 journal makes the re-run's report say it resumed. The semantic cache uses the same store
+class, so it gets the retries too.
+
+Four tests use the real in-memory client behind a stand-in that fails the first call(s): a whole
+erasure survives one failure of every call type and ends complete; a server that stays down
+fails after exactly 3 tries with growing waits; a 400 is not retried; a 503 is. With `TRIES = 1`
+the retry tests fail (mutation-checked).
+
+Not covered yet: compaction's own calls (`update_collection`, `get_collection`) and the snapshot
+listing (F9) aren't retried. A failure there happens after the erasure, so it belongs with F9:
+make it a gap, like F4's timeout.
+
+No choice for you here: retrying a call that's safe to repeat has no downside except a few
+seconds' wait before a real outage is reported.
+
+### T7–T17 — The rest of the threat model
+
+All test-first in `tests/test_findings.py` (`test_T<n>_*`). With these, every T row in
+FINDINGS is fixed, decided (T3: v0.2) or accepted (R1–R4).
+
+- **T7, weak content key.** `report.content_key` refuses a key shorter than 32 bytes, as well as
+  non-hex. `erase` turns either into a one-line error before anything is erased (before this, a
+  non-hex key was a raw traceback), and `doctor` shows the message.
+- **T8, prompt injection into the answers probe.** No code change. A test plants an
+  instruction, uses an LLM that obeys it, and checks that Verify still fails a store that holds
+  the person: the identifier probe reads the records, not the LLM's answer. With that probe
+  removed, the test fails (mutation-checked). README Limits says so.
+- **T9, unpinned model.** The default model loads at revision
+  `e8f8c211226b894fcb81acc59f3b34ba3efd5f42`, the one in the local cache that every benchmark
+  ran on (checked: it loads offline). Another model loads at the `revision` given. Moving to a
+  newer revision means re-running the benchmarks first. README: `HF_HUB_OFFLINE=1` in
+  production.
+- **T10, look-alike letters.** `profile.FOLD` folds the clear-cut Cyrillic and Greek look-alikes
+  (а е о р с у х …, Α Β Ε Η …) to Latin. It's the same fold the profile and the text get, so
+  Find, Verify and the re-upload gate all match "frеd@" with a Cyrillic е, and redaction spans
+  still map back to the original characters (one character for one). Real Cyrillic text still
+  matches itself, because both sides are folded the same way. Anything else (other scripts,
+  images of text) stays residual risk R3.
+- **T11, personal data in logs.** `find --show-matches` (also with `--json`) is refused when
+  stdout isn't a terminal, unless `--force`. Also, outside a terminal, the person's identifiers
+  in unscanned file names are printed as `[...]` ("[...] contract.pdf"). At a terminal they're
+  shown in full, because the operator needs them to check the file by hand.
+- **T13, lock held by another user.** The lock file is created 0600, so on Linux/macOS another
+  user can't open it, and can't take the lock. The test is POSIX-only and runs in CI. A lock
+  file another user created *first* in a shared folder isn't covered: keep the data folder
+  private.
+- **T14, very large source files.** Over 20 MB (`files.MAX_FILE_BYTES`), a file is listed as not
+  scanned ("split it, or check it by hand") and the run is incomplete, like a PDF.
+- **T17, locals in tracebacks.** `pretty_exceptions_show_locals=False` is now set explicitly
+  in the code, so an upgrade can't turn it on. Two tests: the behaviour, and that it's explicit.
+
+**Decided (2026-12-09, the user):** content key minimum **32 bytes** (not 16); file cap **20 MB**;
+the person's identifiers in unscanned file names **hidden only outside a terminal** (a pipe or a
+log), shown in full at a terminal. B5 (021's input limits, customer ID ≥ 3 characters, phone ≥ 6
+digits): **kept**, no override flag; such a person is erased through their other identifiers.
+
+### F5, F7, F9, F10, F13, F14, F16 — The rest of the failure modes
+
+All test-first in `tests/test_findings.py` (`test_F<n>_*`). With these, every F row in
+FINDINGS is fixed, or measured and not reproduced (F14).
+
+- **F9, after the erasure.** A snapshot listing that fails (a 403, a lost connection) becomes a
+  `snapshots_unknown` gap ("check by hand"), and any compaction error becomes
+  `physical: compaction failed: …`, as F4 did for the timeout. Neither changes completeness:
+  your F4 decision applies. Compaction's own Qdrant calls are now retried (F8).
+- **F5, settings left lowered.** If the config read before compacting already holds
+  compaction's own values (0.0001 / 100), an earlier run was killed mid-compaction. Restoring
+  "the collection's own" settings would make them permanent, so Qdrant's defaults (0.2 / 1000)
+  go back instead (`qdrant.restore_values`). `doctor` warns about the lowered settings and prints
+  the PATCH to fix them now. Tested as pure functions on Qdrant's own config objects: the
+  in-memory client ignores optimizer changes. Limit: if the collection had its own custom
+  values, they're lost after a kill; the doctor message says "or your own values".
+- **F7, LLM failure mid-Verify.** A generator error (RuntimeError, or a timeout, which urllib
+  raises as TimeoutError) makes the retrieval probe `error`, a new status that counts as a fail.
+  The run is incomplete, and the report is still written. Later rounds ask the LLM again, so a
+  dead Ollama costs one timeout per question per round, bounded by the round limit.
+- **F10, cut-off last line.** A last line with no newline that isn't JSON is skipped with a
+  warning, so `index` keeps working. The next `add` truncates it before appending, which is safe
+  because its `add` never returned, so that run deleted nothing (F3), and its re-run adds the
+  person again. Appends are fsynced. A bad line anywhere else is damage and still raises. Read as
+  bytes, so the truncate is exact with Windows `\r\n` endings (checked).
+- **F13.** The query-log rewrite removes its `.tmp` in a `finally`: a full disk leaves the old
+  log and nothing else.
+- **F14, memory: not reproduced.** Measured with tracemalloc on the synthetic set: 2,000
+  documents, Find peaks at 0.7 MB and Verify at 1.2 MB. Both already stream Qdrant pages and
+  keep only hits. The "1.2 GB" in the finding was a misreading (MB, or the embedding model
+  itself). No code change.
+- **F16, exit codes.** If `erase_person` raises (or Ctrl-C) after the journal says a record
+  changed, `erase` prints "Partly erased: … re-run the same command with --ticket …" and exits
+  **2**. Before any change, the error goes through as before: exit **1**. With
+  `ERASURE_PROOF_DEBUG=1` the traceback is printed too.
+- **F11** (key lost): E15 and E19 were the code part; the README now says to back up both keys.
+
+No choice for you here: each one turns a crash into either a clean stop or a listed gap.
+
+### B2–B8 — Found while building the 021 fixes
+
+All test-first (`test_B<n>_*`). B5 was your decision (keep 021's limits).
+
+- **B2, the share guard.** `cli._too_much` now holds every store to its own size: the documents,
+  the semantic cache, the query log and each source folder. Same floor (more than 10 records)
+  and same `--max-share`. A store without a count is counted by reading it, but only when the
+  plan touches more than 10 of its records. Test: a shared inbox address in 25 of 30 logged
+  questions is refused ("25 of 30 records in querylog:…"), and nothing is erased.
+- **B3, Windows-1252.** Source files are tried as UTF-8, then cp1252, then latin-1. cp1252 is
+  what "not UTF-8" usually means for documents, and its ’ € „ (0x80–0x9F) were read as control
+  characters under latin-1, so E4's apostrophe folding missed them. The five bytes cp1252 leaves
+  undefined still fall through to latin-1. The file is written back in the encoding it was read
+  in, so bytes round-trip (tested). F1's test now uses "Ω" as the character the file can't hold.
+- **B4, bugs keep their traceback.** A new `errors.ErasureProofError(RuntimeError)` is raised
+  for every message meant for the user (all 11 former `raise RuntimeError` sites). `friendly()`
+  shortens only those (plus Qdrant-down and missing-file). Any other exception, a plain
+  `RuntimeError` included, is a bug and shows its traceback. It subclasses RuntimeError, so every
+  existing handler still works. A guard test fails if a bare `raise RuntimeError(` comes back.
+- **B6.** San Marino (378) and Vatican City (379) keep the zero after the country code, like
+  Italy.
+- **B7.** The `ü` in `test_attack.py` is now written as escapes. A guard test fails on any literal
+  combining or invisible character in a test file.
+- **B8, file mode.** Before the redacted file is swapped in, `shutil.copymode` copies the
+  original's mode, so a 0640 document stays 0640. Owner and group stay the process's (changing
+  them needs root). The test is POSIX-only and runs in CI.
+
+No choice for you here.
+
+### E3–E26 — The remaining edge cases
+
+All test-first in `tests/test_findings.py` (`test_E<n>_*`). The choices worth checking:
+
+1. **Inputs.** A phone without an area code (`2215279`) is accepted with a warning that it
+   can't match anything written with one (E3, the user's option C; `Profile.warnings`, printed
+   by the CLI). If nothing matches, E1's "nothing found" flow takes over. At most **100** identifiers of one kind per request (E11).
+   A blank `--ticket "   "` counts as none (E9). `--max-share` must be in (0, 1], and `nan` is
+   refused (E10).
+2. **One fold for matching, on both sides** (E4–E6): NFKC (fullwidth `ｆｒｅｄ＠` → `fred@`),
+   every apostrophe variant → `'`, every dash variant → `-`, invisible characters dropped.
+   The profile's input and the text get the same fold. **Not** done: homoglyphs (a Cyrillic
+   `е`). That needs a confusables table and stays with T10 / residual risk R3.
+3. **International email domains** match in both forms, `müller.de` ↔ `xn--mller-kva.de`
+   (E7).
+4. **Customer IDs** allow one separator between characters (`P01` = `P-01` = `P 01`), never
+   inside a longer ID (`P-012`, `P010`) (E8). The suppression gate's customer-ID tokens are
+   unchanged, so old entries still match.
+5. **Escapes are decoded for matching, everywhere** (E12–E14): JSON `ü`, HTML `&uuml;` /
+   `&#64;`, and quoted-printable `=C3=BC` or a soft line break. Each maps back to the whole
+   escape, so a redaction removes it. **The cost:** quoted-printable runs are decoded in every
+   text, not only `.eml`. Upper-case hex only, so ordinary `x=40` is rare, and a stray decode
+   can only ever create a match on the person's own identifier. Alternative: decode per file
+   type only, which would miss QP text that ended up in the vector store or query log.
+6. **Base64 email bodies are listed, not decoded** (E14): the headers are scanned, the file is
+   `not_scanned`, and the run is incomplete. Redacting inside base64 means re-encoding the
+   part, which is a bigger change than this finding warranted.
+7. **The suppression key is never silently remade** (E15): adding refuses when entries exist
+   but the key is gone, and `erase --apply` checks this before deleting anything. The first
+   key file is created exclusively (`O_EXCL`, mode 0600), so a concurrent first erasure uses
+   it instead of overwriting it (E19, and most of T5).
+8. **`index` and `erase --apply` never overlap** (E21): both hold `<suppression>.lock` for the
+   whole command. A second one waits up to 30 s, then stops with "another `index` or `erase`
+   is running". The RAG app's own indexing doesn't take this lock; that's a documented limit.
+9. **A busy query log stops the run before the first delete** (E18), not halfway.
+10. **Late cache entries** (E23): after the last round, any cache entry built from a chunk the
+    run deleted or redacted is invalidated and counted as deleted.
+11. **The report header names the content key** (E26): `content_key_id`, an HMAC of a fixed
+    label under the key. It's stable per key, reveals nothing, and tells which key made a
+    report's `id-hmac` values after a rotation.
+
+**Not built, on purpose:** E20 (concurrent appends to the suppression list) has no
+deterministic failing test yet; E24 is built with F17.
+
+### Your decisions, built (2026-12-08)
+
+All test-first in `tests/test_findings.py`; 267 tests pass.
+
+1. **E1 wording:** "Search completed: nothing found." in the dry run, the question and the
+   final status (`cli.NOTHING_FOUND`).
+2. **E3, option C:** a phone without an area code is kept. `Profile.warnings` explains it can't
+   match a number written with one, and every command prints it as a warning.
+3. **T2 operator:** the report header gains `operator`: `--operator` (or
+   `ERASURE_PROOF_OPERATOR`), otherwise `getuser()@hostname`. Without a login name (some
+   containers) it's `unknown@host`, so the run isn't stopped for it. Follow-ups record their
+   own operator. It's scrubbed like every ID, in case someone erases themselves.
+4. **F3 order:** the suppression entry is added after the last pre-flight check and the
+   confirmation, and **before the first delete**. `SuppressionList.add` is now idempotent (the
+   same tokens under the same key aren't added twice), because re-running a run that died
+   halfway is now the normal recovery.
+5. **E27 request date:** `--received YYYY-MM-DD` goes in the header as `request_received`, and
+   the close entry gets `days_used` (UTC calendar days). A wrong format or a future date stops
+   the run before anything is touched. **Not built:** a gap or warning past the one-month
+   deadline. Art. 12(3) allows two more months with notice to the person, so "late" depends on
+   whether an extension was given, which the tool doesn't know.
+6. **E16 lift:** `erasure-proof lift-suppression --email … --ticket …`. Choices to check:
+   - **What gets lifted:** every entry sharing at least one *strong* identifier (email, phone,
+     IBAN, customer ID) with what's given. A name alone is refused: it could lift a
+     namesake's block. A person whose entry has email and phone loses the whole block when
+     lifted by email; that's the point (they're back as a customer).
+   - **Accountability:** a ticket is required (asked for at a terminal, refused in a script),
+     a terminal confirms unless `--yes`, and it writes its own closed, hash-chained report
+     (`suppression_lifted` entries with only date and key version; close status `lifted`).
+   - **Safety:** the same lock as `index`/`erase`, the report folder checked first, and the
+     list rewritten atomically (tmp + fsync + replace). Nothing matching exits 1 with no
+     report. If the report write fails after the lift, the lines are printed and it exits 2,
+     like `erase` (the fallback is now one helper, `_write_or_print`).
+7. **T3:** stated in README Limits; anchoring stays in v0.2.
 
 ---
 

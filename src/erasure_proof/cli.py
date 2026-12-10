@@ -13,6 +13,7 @@ import sys
 import uuid
 import warnings
 from collections import Counter
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -38,6 +39,9 @@ warnings.filterwarnings("ignore", message="Failed to obtain server version")
 
 app = typer.Typer(
     no_args_is_help=True,
+    # FINDINGS T17: Typer's default, pinned. Locals in a traceback would print the person's
+    # identifiers and the content key into the terminal or a CI log.
+    pretty_exceptions_show_locals=False,
     help="Erase a person from a RAG system and prove it.\n\nNew here? Run `erasure-proof doctor`.",
 )
 
@@ -99,6 +103,14 @@ SuppressionPath = Annotated[
 ReportDir = Annotated[
     Path, typer.Option(help="Where deletion reports are written.", rich_help_panel=REPORT)
 ]
+Operator = Annotated[
+    str | None,
+    typer.Option(
+        help="Who runs this, for the report (T2). Default: your login name @ this computer.",
+        envvar="ERASURE_PROOF_OPERATOR",
+        rich_help_panel=REPORT,
+    ),
+]
 Model = Annotated[str, typer.Option(envvar="OLLAMA_MODEL", rich_help_panel=OLLAMA)]
 OllamaUrl = Annotated[str, typer.Option(envvar="OLLAMA_URL", rich_help_panel=OLLAMA)]
 
@@ -149,6 +161,7 @@ def doctor(
     epilog="Example:  erasure-proof index data/dataset/documents.jsonl",
 )
 def index(
+    ctx: typer.Context,
     dataset: Annotated[Path, typer.Argument()] = Path("data/dataset/documents.jsonl"),
     qdrant_url: QdrantUrl = LOCAL_QDRANT,
     suppression: SuppressionPath = DEFAULT_SUPPRESSION,
@@ -160,6 +173,7 @@ def index(
     """
     from erasure_proof.suppress import SuppressionList, screen
 
+    _exclusive(ctx, suppression)  # E21: an erasure mid-way must not race the screening below
     if not dataset.exists():
         raise typer.BadParameter(
             f"{dataset} does not exist. Make the synthetic one: uv run python -m benchmark generate",
@@ -291,6 +305,13 @@ def find_cmd(
         bool, typer.Option(help="Print the matched text. It is personal data; off by default.")
     ] = False,
     as_json: Annotated[bool, typer.Option("--json", help="Print hits as JSON lines.")] = False,
+    force: Annotated[
+        bool,
+        typer.Option(
+            help="With --show-matches: print the matched text even when the output isn't a "
+            "terminal (a pipe, a file, a CI log)."
+        ),
+    ] = False,
 ) -> None:
     """Find every trace of one person in the vector store, cache, query log and source files.
 
@@ -298,6 +319,14 @@ def find_cmd(
     (DECISIONS.md 009). Without --show-matches the output names where the person was found and
     by which rule, but not the text itself.
     """
+    # T11: matched text is the person's data. Into a pipe or a CI log it is kept wherever that
+    # log goes, so outside a terminal it takes a second, deliberate flag.
+    if show_matches and not force and not sys.stdout.isatty():
+        raise typer.BadParameter(
+            "the output isn't a terminal, so the matched text would go into a file or log. "
+            "Add --force to print it anyway.",
+            param_hint="--show-matches",
+        )
     profile = _profile(first_name, last_name, email, phone, iban, customer_id, gender)
     _, stores = _stores(qdrant_url, collection, cache_collection, query_log, sources)
 
@@ -318,7 +347,9 @@ def find_cmd(
                 row["matched_text"] = h.matched_text
             typer.echo(json.dumps(row, ensure_ascii=False))
         return
-    _print_hits(ui.console(), hits, [s.location for s in stores], show_matches)
+    c = ui.console()
+    _print_hits(c, hits, [s.location for s in stores], show_matches)
+    _print_unscanned(c, {s.location: getattr(s, "unscanned", {}) for s in stores}, profile)
 
 
 @app.command(
@@ -332,6 +363,7 @@ def find_cmd(
     ),
 )
 def erase_cmd(
+    ctx: typer.Context,
     first_name: FirstName = None,
     last_name: LastName = None,
     email: Emails = None,
@@ -356,6 +388,15 @@ def erase_cmd(
             rich_help_panel=ERASE,
         ),
     ] = False,
+    max_share: Annotated[
+        float,
+        typer.Option(
+            help="Refuse --apply if the plan touches more than this share of the vector store "
+            "(and more than 10 records): a blank or junk identifier matches everything. "
+            "DECISIONS.md 021.",
+            rich_help_panel=ERASE,
+        ),
+    ] = 0.2,
     answers: Annotated[
         bool,
         typer.Option(
@@ -384,6 +425,15 @@ def erase_cmd(
             rich_help_panel=REPORT,
         ),
     ] = None,
+    received: Annotated[
+        str | None,
+        typer.Option(
+            help="When the request arrived, YYYY-MM-DD. The report records it and the days "
+            "used (GDPR allows one month). See E27.",
+            rich_help_panel=REPORT,
+        ),
+    ] = None,
+    operator: Operator = None,
     report_dir: ReportDir = DEFAULT_REPORTS,
     model: Model = DEFAULT_MODEL,
     ollama_url: OllamaUrl = DEFAULT_OLLAMA_URL,
@@ -403,6 +453,12 @@ def erase_cmd(
     from erasure_proof.pipeline import erase_person
 
     c = ui.console()
+    if not 0 < max_share <= 1:  # FINDINGS E10; written so that nan fails too
+        raise typer.BadParameter(
+            f"must be more than 0 and at most 1, got {max_share}", param_hint="--max-share"
+        )
+    ticket = (ticket or "").strip() or None  # FINDINGS E9: "   " is no ticket
+    received_on = _received(received)
     profile = _profile(first_name, last_name, email, phone, iban, customer_id, gender)
     vectors, stores = _stores(qdrant_url, collection, cache_collection, query_log, sources)
     lossless = [s.location for s in stores if getattr(s, "lossless_delete", False)]
@@ -415,10 +471,19 @@ def erase_cmd(
             ids = [s.chunk_id for s in p.steps if s.location == vectors.location]
             return erase_mod.ask_near_copies(p, vectors.location, vectors.get_vectors(ids))
 
+    plan = dry_plan()
+    too_much = _too_much(plan, stores, max_share)
+    nothing = not plan.steps  # FINDINGS E1: usually a typo in an identifier
     if not apply:
-        _print_plan(c, dry_plan())
+        _print_plan(c, plan)
+        if nothing:
+            c.print(f"\n[bold yellow]{NOTHING_FOUND}[/] {NOTHING_FOUND_HINT}")
+        if too_much:
+            c.print(f"\n[bold red]--apply would refuse this:[/] {escape(too_much)}")
         c.print("\n[bold]Dry run: nothing changed.[/] Pass --apply to erase.")
         return
+    if too_much:
+        raise typer.BadParameter(f"refusing to erase: {too_much}", param_hint="--max-share")
 
     # Everything that can stop the run is checked before anything is deleted.
     if not ticket:
@@ -431,7 +496,30 @@ def erase_cmd(
             raise typer.BadParameter("a ticket ID is needed", param_hint="--ticket")
     from erasure_proof import report
 
-    key = report.content_key()
+    _exclusive(ctx, suppression)  # E21: never at the same time as `index` or another erase
+    try:  # E2: a report that can't be written must stop the run before anything is erased
+        report.check_writable(report_dir)
+    except OSError as e:
+        raise typer.BadParameter(
+            f"can't write deletion reports to {report_dir}: {e}", param_hint="--report-dir"
+        ) from e
+    if suppress:  # E15: adding under a lost key would orphan every earlier erasure
+        from erasure_proof.suppress import SuppressionList
+
+        try:
+            SuppressionList(suppression).check_can_add()
+        except RuntimeError as e:
+            raise typer.BadParameter(str(e), param_hint="--suppression") from e
+    for store in stores:  # E18: a busy query log stops the run now, not halfway
+        if isinstance(store, QueryLogStore):
+            try:
+                store.check_lock()
+            except RuntimeError as e:
+                raise typer.BadParameter(str(e), param_hint="--query-log") from e
+    try:
+        key = report.content_key()
+    except ValueError as e:  # T7: not hex or too short; before anything is erased
+        raise typer.BadParameter(str(e)) from e
     generator = None
     if answers:
         generator = OllamaGenerator(model=model, url=ollama_url)
@@ -448,23 +536,87 @@ def erase_cmd(
         except (ImportError, OSError) as e:
             raise typer.BadParameter(f"--names needs spaCy and its models: {e}") from e
 
+    # E24 (022, the user's decision): an earlier run of this ticket erased records, then died
+    # before its report. Finding nothing now means "already erased", not a typo.
+    earlier = report.read_journal(report_dir, ticket)
+    resuming_erasure = bool(earlier and earlier.get("changed"))
+    # E1: a "nothing found" report must be a deliberate choice, never what a typo produces.
+    if nothing and not yes and not resuming_erasure:
+        if not _interactive():
+            raise typer.BadParameter(
+                f"nothing found for these identifiers. {NOTHING_FOUND_HINT} "
+                "Pass --yes to write a 'nothing found' report anyway.",
+                param_hint="--email/--phone/--iban/--customer-id",
+            )
+        _print_plan(c, plan)
+        c.print(f"\n[bold yellow]{NOTHING_FOUND}[/] {NOTHING_FOUND_HINT}")
+        if not typer.confirm("Write a 'nothing found' report anyway?", default=False):
+            c.print("Cancelled: nothing changed, no report written.")
+            raise typer.Exit(1)
     # 020: a person at a terminal sees the plan and says yes; scripts and --yes go straight on.
-    if not yes and _interactive():
-        _print_plan(c, dry_plan())
+    elif not yes and _interactive():
+        _print_plan(c, plan)
         if not typer.confirm(f"\nErase this now, under ticket {ticket}?", default=False):
             c.print("Cancelled: nothing changed.")
             raise typer.Exit(1)
 
-    with ui.working(c, "Erasing and verifying..."):
-        run = erase_person(
-            profile,
-            stores,
-            vectors,
-            SentenceTransformerEmbedder(),
-            generator=generator,
-            names=recogniser,
-            content_hash=report.content_hasher(key) if key else None,
+    # F2 before E24: a model that can't load stops the run here, with no journal left behind
+    # that a later run would wrongly claim to resume. erase_person's own warm-up is then free.
+    from erasure_proof.pipeline import load_model
+
+    embedder = SentenceTransformerEmbedder()
+    load_model(embedder)
+
+    # E24/F17: from here on the run changes things. The journal stays until the report is
+    # written, so a run that dies in between is visible, and the re-run's report says so.
+    interrupted = report.begin_journal(report_dir, ticket, (operator or "").strip() or None)
+    if interrupted:
+        c.print(
+            f"[yellow]Resuming[/] an interrupted run of ticket {escape(ticket)} "
+            f"(started {interrupted['started']}): the report will say so."
         )
+
+    if suppress:
+        # F3 (022, the user's decision): suppress BEFORE the first delete. If the run dies
+        # halfway, the person is suppressed but not fully erased, which is safe: the next
+        # `index` won't re-embed them from a source the run didn't reach. A re-run finishes.
+        from erasure_proof.suppress import SuppressionList
+
+        SuppressionList(suppression).add(profile)
+        c.print(
+            f"Added to the suppression list ({escape(str(suppression))}): re-uploads are screened."
+        )
+
+    try:
+        with ui.working(c, "Erasing and verifying..."):
+            run = erase_person(
+                profile,
+                stores,
+                vectors,
+                embedder,
+                generator=generator,
+                names=recogniser,
+                content_hash=report.content_hasher(key) if key else None,
+                before_change=lambda: report.mark_changed(report_dir, ticket),
+            )
+    except (Exception, KeyboardInterrupt) as e:
+        # F16: exit 1 means nothing was changed, so the run can simply be fixed and re-run.
+        # After the first change (the journal says so, E24) it is a partial erasure: exit 2,
+        # and the re-run with the same ticket finishes it and says it resumed.
+        journal = report.read_journal(report_dir, ticket)
+        if not (journal and journal.get("changed")):
+            raise
+        err = ui.console(err=True)
+        reason = friendly(e) if isinstance(e, Exception) else "interrupted"
+        err.print(
+            f"\n[bold red]Partly erased:[/] the run stopped after changing records "
+            f"({escape(str(reason or e))}). No report was written yet. Re-run the same command "
+            f"with --ticket {escape(ticket)} to finish; its report will say it resumed."
+        )
+        if os.environ.get(DEBUG_ENV):
+            err.print_exception()
+        raise typer.Exit(2) from e
+    run.resumes_erasure = resuming_erasure
     for i, r in enumerate(run.rounds, 1):
         c.print(f"\n[bold]== Round {i}[/]")
         _print_plan(c, r.plan)
@@ -477,7 +629,13 @@ def erase_cmd(
             )
             for d in probe.details[:10]:
                 c.print(f"      {d}", markup=False)
-    if run.complete:
+    _print_unscanned(c, run.unscanned, profile)
+    if run.nothing_found:
+        c.print(
+            f"\n[bold yellow]{NOTHING_FOUND}[/] Nothing was erased ({len(run.rounds)} round(s)). "
+            "The report says so; don't confirm an erasure to the person."
+        )
+    elif run.complete:
         c.print(f"\n[bold green]COMPLETE[/] after {len(run.rounds)} round(s), {run.seconds:.1f}s")
     else:
         c.print(
@@ -488,6 +646,12 @@ def erase_cmd(
     # Physical deletion (017): what compaction did, and what it can't reach.
     for location, status in run.physical.items():
         c.print(f"  disk      {location}: {status}", markup=False)
+        if location in run.snapshots_unknown:
+            c.print(
+                f"  snapshots {location}: could not be listed "
+                f"({run.snapshots_unknown[location]}); check by hand",
+                markup=False,
+            )
         for name in run.snapshots.get(location, []):
             c.print(
                 f"  snapshot  {location}: {name} may predate this erasure; delete it", markup=False
@@ -496,13 +660,6 @@ def erase_cmd(
         c.print(
             "  The write-ahead log keeps the original writes until later writes rotate it out "
             "(wal_capacity_mb, 32 MB by default)."
-        )
-    if suppress:
-        from erasure_proof.suppress import SuppressionList
-
-        SuppressionList(suppression).add(profile)
-        c.print(
-            f"  Added to the suppression list ({escape(str(suppression))}): re-uploads are screened."
         )
 
     try:
@@ -513,6 +670,9 @@ def erase_cmd(
             vectors_location=vectors.location,
             has_content_key=key is not None,
             id_key=key,  # 005.4: the content key, so the company can confirm which file it was
+            operator=(operator or "").strip() or None,
+            received=received_on,
+            resumed=interrupted,
         )
     except report.ReportError as e:
         # The erasure itself has already happened; only the report was refused.
@@ -520,10 +680,13 @@ def erase_cmd(
             f"\n[red]The erasure ran, but no deletion report was written:[/] {escape(str(e))}"
         )
         raise typer.Exit(1) from e
-    path = r.write(report_dir)
+    path = _write_or_print(r, report_dir, "erasure")
+    report.end_journal(report_dir, ticket)
     (path.with_suffix(".confirmation.txt")).write_text(report.confirmation(r), encoding="utf-8")
     c.print(f"\nDeletion report: {escape(str(path))}")
     c.print(f"Root hash: [bold]{r.root}[/]")
+    if received_on is not None:
+        c.print(f"Request received {received_on}: {report.days_used(received_on)} days used.")
     c.print(
         "Send the root hash with the erasure confirmation, to the person and the DPO "
         f"(text in {escape(path.with_suffix('.confirmation.txt').name)}). The report is now closed."
@@ -578,6 +741,7 @@ def followup_cmd(
             help="kind=ref, e.g. snapshot_deleted=snap-2026-11-01. IDs only, no personal data."
         ),
     ],
+    operator: Operator = None,
     report_dir: ReportDir = DEFAULT_REPORTS,
 ) -> None:
     """Record events after a report was closed (a backup expired) in a new follow-up report."""
@@ -590,7 +754,7 @@ def followup_cmd(
     for e in event:
         kind, _, ref = e.partition("=")
         events.append({"kind": kind.strip(), "ref": ref.strip()})
-    r = report.followup(prev, events)
+    r = report.followup(prev, events, operator=(operator or "").strip() or None)
     path = r.write(report_dir)
     c = ui.console()
     c.print(f"Follow-up report: {escape(str(path))}")
@@ -611,7 +775,156 @@ def rotate_suppression_key(suppression: SuppressionPath = DEFAULT_SUPPRESSION) -
     )
 
 
+@app.command(
+    "lift-suppression",
+    epilog=(
+        "Example:  erasure-proof lift-suppression --email fred@example.net --ticket DSR-2027-0007"
+    ),
+)
+def lift_suppression(
+    ctx: typer.Context,
+    email: Emails = None,
+    phone: Phones = None,
+    iban: Ibans = None,
+    customer_id: CustomerIds = None,
+    ticket: Annotated[
+        str | None,
+        typer.Option(
+            help="The ticket for lifting the block (e.g. a new contract). Required; asked for "
+            "in a terminal.",
+            rich_help_panel=REPORT,
+        ),
+    ] = None,
+    yes: Annotated[
+        bool, typer.Option("--yes", "-y", help="Don't ask. Only a terminal is ever asked.")
+    ] = False,
+    operator: Operator = None,
+    report_dir: ReportDir = DEFAULT_REPORTS,
+    suppression: SuppressionPath = DEFAULT_SUPPRESSION,
+) -> None:
+    """Lift an erased person's suppression, so their new documents are indexed again (E16).
+
+    For someone who comes back, for example as a new customer. Every entry sharing one of the
+    given identifiers goes; a name alone isn't enough. It writes its own report, like an erasure.
+    """
+    from erasure_proof import report
+    from erasure_proof.suppress import SuppressionList
+
+    c = ui.console()
+    try:
+        profile = Profile(
+            emails=email or [], phones=phone or [], ibans=iban or [], customer_ids=customer_id or []
+        )
+    except ValueError as e:
+        raise typer.BadParameter(f"{e}; give --email, --phone, --iban or --customer-id") from e
+    ticket = (ticket or "").strip() or None
+    if not ticket:
+        if not _interactive():
+            raise typer.BadParameter(
+                "lifting a suppression writes a report: pass --ticket", param_hint="--ticket"
+            )
+        ticket = typer.prompt("Ticket ID for lifting the block (goes in the report)").strip()
+        if not ticket:
+            raise typer.BadParameter("a ticket ID is needed", param_hint="--ticket")
+    _exclusive(ctx, suppression)  # never while `index` or `erase` runs on the same list
+    sl = SuppressionList(suppression)
+    try:
+        report.check_writable(report_dir)
+    except OSError as e:
+        raise typer.BadParameter(
+            f"can't write reports to {report_dir}: {e}", param_hint="--report-dir"
+        ) from e
+    question = (
+        f"Lift the suppression for these identifiers, under ticket {ticket}? Their new "
+        "documents will be indexed again."
+    )
+    if not yes and _interactive() and not typer.confirm(question, default=False):
+        c.print("Cancelled: nothing changed.")
+        raise typer.Exit(1)
+    try:
+        entries = sl.lift(profile)
+    except (ValueError, RuntimeError) as e:
+        raise typer.BadParameter(str(e), param_hint="--suppression") from e
+    if not entries:
+        ui.console(err=True).print(
+            "[bold yellow]No suppression entry matches these identifiers.[/] Nothing changed, "
+            "no report written. Check them for typos against the original request."
+        )
+        raise typer.Exit(1)
+    r = report.lifted(ticket, entries, operator=(operator or "").strip() or None)
+    path = _write_or_print(r, report_dir, "lift")
+    c.print(f"Lifted {len(entries)} suppression entr{'y' if len(entries) == 1 else 'ies'}.")
+    c.print(f"Report: {escape(str(path))}")
+    c.print(f"Root hash: [bold]{r.root}[/]")
+
+
 # ---- helpers ---------------------------------------------------------------------------------
+
+
+def _write_or_print(r, report_dir: Path, what: str) -> Path:
+    """Write a closed report. If that fails after the change was made (E2: the disk filled up
+    meanwhile), print the root hash and every line for the operator to save, and exit 2:
+    the change happened, the report file didn't."""
+    try:
+        return r.write(report_dir)
+    except OSError as e:
+        err = ui.console(err=True)
+        err.print(
+            f"\n[bold red]The {what} ran, but the report file couldn't be written:[/] "
+            f"{escape(str(e))}\nSave the lines below as {r.report_id}.jsonl, and send the "
+            "root hash as usual."
+        )
+        err.print(f"Root hash: {r.root}", markup=False)
+        for line in r.lines():
+            err.print(line, markup=False)
+        raise typer.Exit(2) from e
+
+
+GUARD_FLOOR = 10  # a small store: one person can be a big share of it, and that's fine
+NOTHING_FOUND = "Search completed: nothing found."  # 022: the user's wording
+NOTHING_FOUND_HINT = (
+    "No record matches these identifiers: check them for typos against the request."
+)
+
+
+def _too_much(plan, stores: list[Store], max_share: float) -> str | None:
+    """Why this plan looks like a matcher gone wrong (021), or None.
+
+    The second net behind Profile's input checks: whatever slips past them, one person is
+    never most of a company's records. Every store is held to its own size (B2): an identifier
+    in most of the query log is as wrong as one in most of the documents.
+    """
+    for store in stores:
+        touched = len({s.chunk_id for s in plan.steps if s.location == store.location})
+        if touched <= GUARD_FLOOR:
+            continue  # cheap: no count needed for a store the plan barely touches
+        count = getattr(store, "count", None)
+        total = count() if count else sum(1 for _ in store.iter_chunks())
+        if total and touched / total > max_share:
+            return (
+                f"the plan touches {touched} of {total} records in {store.location} "
+                f"({touched / total:.0%}, limit {max_share:.0%}). Check the identifiers; if "
+                "this is right, pass --max-share 1"
+            )
+    return None
+
+
+def _exclusive(ctx: typer.Context, suppression: Path) -> None:
+    """Hold the suppression list's lock until this command ends (FINDINGS E21).
+
+    `index` reads the list, then writes chunks; `erase` erases, then adds to the list. Run
+    together, `index` can screen with the old list and re-add the person `erase` just removed.
+    So the two never overlap. Released when the command finishes, however it ends.
+    """
+    from erasure_proof.stores.query_log import _locked
+
+    try:
+        ctx.with_resource(_locked(suppression))
+    except RuntimeError as e:
+        raise typer.BadParameter(
+            f"another `index` or `erase` is running on this suppression list ({e})",
+            param_hint="--suppression",
+        ) from e
 
 
 def _interactive() -> bool:
@@ -619,9 +932,24 @@ def _interactive() -> bool:
     return sys.stdin.isatty() and sys.stdout.isatty()
 
 
+def _received(value: str | None) -> date | None:
+    """--received as a date (E27): a real calendar date, not in the future."""
+    if value is None or not value.strip():
+        return None
+    try:
+        day = date.fromisoformat(value.strip())
+    except ValueError as e:
+        raise typer.BadParameter(
+            f"{value!r} is not a date: write it as YYYY-MM-DD", param_hint="--received"
+        ) from e
+    if day > datetime.now(UTC).date():
+        raise typer.BadParameter(f"{day} is in the future", param_hint="--received")
+    return day
+
+
 def _profile(first_name, last_name, email, phone, iban, customer_id, gender) -> Profile:
     try:
-        return Profile(
+        profile = Profile(
             first_name=first_name,
             last_name=last_name,
             emails=email or [],
@@ -632,6 +960,9 @@ def _profile(first_name, last_name, email, phone, iban, customer_id, gender) -> 
         )
     except ValueError as e:
         raise typer.BadParameter(str(e)) from e
+    for w in profile.warnings:  # E3, option C: accepted, but the operator is told
+        ui.console(err=True).print(f"[yellow]Warning:[/] {escape(w)}")
+    return profile
 
 
 def _stores(
@@ -707,6 +1038,36 @@ def _print_hits(c, hits: list[Hit], locations: list[str], show_matches: bool) ->
                         c.print(f"      {h.span}  {h.matched_text}", markup=False)
 
 
+def _print_unscanned(
+    c, unscanned: dict[str, dict[str, str]], profile: Profile | None = None
+) -> None:
+    """Files a store did not read, so the operator can check them by hand.
+
+    At a terminal, printed in full: they are the company's own file names, shown to its
+    operator. Into a pipe or a log, the person's identifiers in a name are masked (T11):
+    "Fred Hernandez contract.pdf" becomes "[...] contract.pdf". In the report they are
+    scrubbed like every other ID.
+    """
+    mask = profile is not None and not sys.stdout.isatty()
+    for location, skipped in unscanned.items():
+        if not skipped:
+            continue
+        c.print(f"\n[yellow]NOT SCANNED[/] ({len(skipped)}) in {escape(location)}: check by hand")
+        for path, why in sorted(skipped.items())[:20]:
+            c.print(f"  {_masked(path, profile) if mask else path}  ({why})", markup=False)
+        if len(skipped) > 20:
+            c.print(f"  ... and {len(skipped) - 20} more")
+
+
+def _masked(text: str, profile: Profile) -> str:
+    """`text` with every match of the person's identifiers replaced by "[...]"."""
+    from erasure_proof.find.content import find_in_text
+
+    for m in sorted(find_in_text(text, profile), key=lambda m: m.start, reverse=True):
+        text = text[: m.start] + "[...]" + text[m.end :]
+    return text
+
+
 def _best(hits: list[Hit]) -> str:
     return "high" if any(h.confidence == "high" for h in hits) else "review"
 
@@ -728,7 +1089,9 @@ def friendly(e: BaseException) -> str | None:
         return f"Can't reach Qdrant ({chain[-1]}). {QDRANT_FIX[0].upper()}{QDRANT_FIX[1:]}"
     if isinstance(e, FileNotFoundError):
         return f"No such file: {e.filename}"
-    if isinstance(e, RuntimeError):  # this codebase raises RuntimeError with a user message
+    from erasure_proof.errors import ErasureProofError
+
+    if isinstance(e, ErasureProofError):  # B4: only the tool's own messages, never a bug's
         return str(e)
     return None
 

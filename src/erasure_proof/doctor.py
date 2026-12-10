@@ -39,6 +39,7 @@ def run_checks(
     ollama_url: str,
 ) -> list[Check]:
     checks = _qdrant(qdrant_url, collection, cache_collection)
+    checks.insert(1, qdrant_security(qdrant_url))
     checks.append(_query_log(query_log))
     checks.append(_ollama(model, ollama_url))
     checks.append(_content_key())
@@ -76,6 +77,8 @@ def _qdrant(url: str, collection: str, cache_collection: str) -> list[Check]:
             if n
             else Check(f"collection {collection!r}", "warn", "empty", "run: erasure-proof index")
         )
+        config = store.client.get_collection(collection).config.optimizer_config
+        out.append(compaction_settings(collection, config))
 
     if store.client.collection_exists(cache_collection):
         cache = QdrantStore(store.client, cache_collection)
@@ -83,6 +86,67 @@ def _qdrant(url: str, collection: str, cache_collection: str) -> list[Check]:
     else:
         out.append(Check(f"cache {cache_collection!r}", "ok", "none yet (`ask` creates it)"))
     return out
+
+
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def qdrant_security(url: str) -> Check:
+    """Is the Qdrant connection protected (FINDINGS T1)? A warning, not a failure.
+
+    On this machine an open Qdrant is normal. Anywhere else, without an API key, anyone who can
+    reach it can read every document or put an erased person back; and a key sent over plain
+    http can be read off the network. Warn rather than fail: a Qdrant on a private Docker
+    network (http://qdrant:6333) can be acceptable, and doctor can't see the network.
+    """
+    from urllib.parse import urlsplit
+
+    from erasure_proof.stores.qdrant import API_KEY_ENV
+
+    if url in (":memory:", ""):
+        return Check("Qdrant security", "ok", "in memory")
+    parts = urlsplit(url)
+    if (parts.hostname or "") in _LOCAL_HOSTS:
+        return Check("Qdrant security", "ok", f"local ({parts.hostname})")
+    if not os.environ.get(API_KEY_ENV):
+        return Check(
+            "Qdrant security",
+            "warn",
+            f"{parts.hostname} is not local and {API_KEY_ENV} is not set: anyone who can reach "
+            "it can read every document or re-insert an erased person",
+            f"enable an API key in Qdrant and set {API_KEY_ENV}",
+        )
+    if parts.scheme != "https":
+        return Check(
+            "Qdrant security",
+            "warn",
+            f"the API key goes to {parts.hostname} over plain http and can be read off the network",
+            "use an https:// URL (TLS in Qdrant or a proxy in front)",
+        )
+    return Check("Qdrant security", "ok", f"API key over https to {parts.hostname}")
+
+
+def compaction_settings(collection: str, optimizer_config) -> Check:
+    """Did an erasure die mid-compaction and leave the vacuum thresholds lowered (F5)?
+
+    Then the collection vacuums on almost every write, which slows the RAG app down. The next
+    erasure puts Qdrant's defaults back; this says so, with the command to do it now.
+    """
+    from erasure_proof.stores.qdrant import COMPACT_THRESHOLD, QDRANT_DEFAULTS
+
+    name = f"compaction settings {collection!r}"
+    if optimizer_config.deleted_threshold != COMPACT_THRESHOLD:
+        return Check(name, "ok", f"deleted_threshold {optimizer_config.deleted_threshold}")
+    threshold, minimum = QDRANT_DEFAULTS
+    return Check(
+        name,
+        "warn",
+        "still lowered by an erasure that was stopped mid-compaction: every write vacuums",
+        f"PATCH /collections/{collection} with "
+        f'{{"optimizers_config": {{"deleted_threshold": {threshold}, '
+        f'"vacuum_min_vector_number": {minimum}}}}} (or your own values); the next erasure '
+        "also restores these defaults",
+    )
 
 
 def _query_log(path: Path) -> Check:
@@ -113,8 +177,8 @@ def _content_key() -> Check:
     )
     try:
         key = content_key()
-    except ValueError:
-        return Check("content key", "fail", f"{CONTENT_KEY_ENV} is not valid hex", fix)
+    except ValueError as e:  # not hex, or too short (T7)
+        return Check("content key", "fail", str(e), fix)
     if key is None:
         return Check(
             "content key",

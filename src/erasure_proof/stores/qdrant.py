@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import os
+import random
 import time
 import uuid
 from collections.abc import Iterator, Sequence
 
 from qdrant_client import QdrantClient, models
+from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 
 from erasure_proof.embed import Embedder
 from erasure_proof.records import Chunk
@@ -15,6 +18,57 @@ from erasure_proof.records import Chunk
 # same chunk always gets the same point ID, so deletes and re-embeds can address it directly.
 _POINT_NAMESPACE = uuid.UUID("6f1c3f0e-8a52-4c6e-9d1b-2b7f5f0e3a41")
 _SCROLL_PAGE = 256
+# FINDINGS T1: a secret, so from the environment (or the company's secret store through it),
+# never a command-line flag that ends up in shell history and `ps`.
+API_KEY_ENV = "QDRANT_API_KEY"
+
+
+# FINDINGS F8: a dropped connection or a busy server mid-erasure used to stop the run halfway.
+# Every data call is idempotent (fixed point IDs, deletes by ID or filter, scrolls by offset),
+# so a failed one is just made again: 3 tries, waits of about 0.5 s then 1 s, with jitter.
+TRIES = 3
+_RETRY_STATUS = {429, 502, 503, 504}
+
+
+def _backoff(seconds: float) -> None:
+    time.sleep(seconds)
+
+
+def _transient(e: Exception) -> bool:
+    if isinstance(e, ResponseHandlingException):  # no answer: connection lost, timeout
+        return True
+    return isinstance(e, UnexpectedResponse) and e.status_code in _RETRY_STATUS
+
+
+def _retry(call, *args, **kwargs):
+    for attempt in range(TRIES):
+        try:
+            return call(*args, **kwargs)
+        except Exception as e:
+            if attempt == TRIES - 1 or not _transient(e):
+                raise
+            _backoff(0.5 * 2**attempt * random.uniform(0.5, 1.0))
+    raise AssertionError("unreachable")
+
+
+# Compaction lowers the vacuum thresholds to these, then puts the collection's own back (017).
+# 100 is the smallest vacuum_min_vector_number Qdrant accepts: a segment with fewer points is
+# never vacuumed. Benchmark collections are far bigger.
+COMPACT_THRESHOLD = 0.0001
+COMPACT_MIN_VECTORS = 100
+QDRANT_DEFAULTS = (0.2, 1000)  # deleted_threshold, vacuum_min_vector_number
+
+
+def restore_values(before) -> tuple[float, int]:
+    """What to put back after compacting, from the optimizer config read before (F5).
+
+    If that config already holds compaction's own lowered values, an earlier run was killed
+    between lowering and restoring. Putting those back would make them permanent (every write
+    to the collection triggers a vacuum), so Qdrant's defaults are restored instead.
+    """
+    if before.deleted_threshold == COMPACT_THRESHOLD:
+        return QDRANT_DEFAULTS
+    return before.deleted_threshold, before.vacuum_min_vector_number
 
 
 def point_id(chunk_id: str) -> str:
@@ -28,10 +82,15 @@ class QdrantStore:
 
     @classmethod
     def connect(cls, url: str | None = None, collection: str = "documents") -> QdrantStore:
-        """Connect to a Qdrant server, or to an in-memory instance when url is None or ':memory:'."""
+        """Connect to a Qdrant server, or to an in-memory instance when url is None or ':memory:'.
+
+        With QDRANT_API_KEY set, it is sent on every request (T1): a Qdrant reachable from the
+        network without a key lets anyone read everyone, or re-insert an erased person.
+        """
         if url is None or url == ":memory:":
             return cls(QdrantClient(location=":memory:"), collection)
-        return cls(QdrantClient(url=url), collection)
+        api_key = os.environ.get(API_KEY_ENV) or None
+        return cls(QdrantClient(url=url, api_key=api_key), collection)
 
     @property
     def location(self) -> str:
@@ -48,7 +107,8 @@ class QdrantStore:
     def upsert(self, chunks: Sequence[Chunk], vectors: Sequence[Sequence[float]]) -> None:
         if len(chunks) != len(vectors):
             raise ValueError(f"{len(chunks)} chunks but {len(vectors)} vectors")
-        self.client.upsert(
+        _retry(
+            self.client.upsert,
             self.collection,
             points=[
                 models.PointStruct(id=point_id(c.chunk_id), vector=list(v), payload=c.to_payload())
@@ -58,15 +118,20 @@ class QdrantStore:
         )
 
     def search(self, vector: Sequence[float], k: int = 5) -> list[tuple[Chunk, float]]:
-        response = self.client.query_points(
-            self.collection, query=list(vector), limit=k, with_payload=True
+        response = _retry(
+            self.client.query_points,
+            self.collection,
+            query=list(vector),
+            limit=k,
+            with_payload=True,
         )
         return [(Chunk.from_payload(p.payload or {}), p.score) for p in response.points]
 
     def iter_chunks(self) -> Iterator[Chunk]:
         offset = None
         while True:
-            points, offset = self.client.scroll(
+            points, offset = _retry(
+                self.client.scroll,
                 self.collection,
                 limit=_SCROLL_PAGE,
                 offset=offset,
@@ -79,12 +144,13 @@ class QdrantStore:
                 return
 
     def count(self) -> int:
-        return self.client.count(self.collection, exact=True).count
+        return _retry(self.client.count, self.collection, exact=True).count
 
     def delete_chunks(self, chunk_ids: Sequence[str]) -> None:
         if not chunk_ids:
             return
-        self.client.delete(
+        _retry(
+            self.client.delete,
             self.collection,
             points_selector=models.PointIdsList(points=[point_id(c) for c in chunk_ids]),
             wait=True,
@@ -99,7 +165,8 @@ class QdrantStore:
         """The stored vectors of these chunks. Verify uses them as similarity probes."""
         if not chunk_ids:
             return {}
-        points = self.client.retrieve(
+        points = _retry(
+            self.client.retrieve,
             self.collection,
             ids=[point_id(c) for c in chunk_ids],
             with_payload=True,
@@ -129,23 +196,23 @@ class QdrantStore:
         """
         if not self.on_server:
             return False
-        before = self.client.get_collection(self.collection).config.optimizer_config
-        self.client.update_collection(
+        before = _retry(self.client.get_collection, self.collection).config.optimizer_config
+        threshold, minimum = restore_values(before)  # F5: not a killed run's lowered values
+        _retry(
+            self.client.update_collection,
             self.collection,
-            # 100 is the smallest vacuum_min_vector_number Qdrant accepts: a segment with fewer
-            # points is never vacuumed. Benchmark collections are far bigger.
             optimizers_config=models.OptimizersConfigDiff(
-                deleted_threshold=0.0001, vacuum_min_vector_number=100
+                deleted_threshold=COMPACT_THRESHOLD, vacuum_min_vector_number=COMPACT_MIN_VECTORS
             ),
         )
         try:
             self._wait_until_optimized(timeout)
         finally:
-            self.client.update_collection(
+            _retry(
+                self.client.update_collection,
                 self.collection,
                 optimizers_config=models.OptimizersConfigDiff(
-                    deleted_threshold=before.deleted_threshold,
-                    vacuum_min_vector_number=before.vacuum_min_vector_number,
+                    deleted_threshold=threshold, vacuum_min_vector_number=minimum
                 ),
             )
         return True
@@ -156,7 +223,7 @@ class QdrantStore:
         t0, greens = time.monotonic(), 0
         time.sleep(1)
         while time.monotonic() - t0 < timeout:
-            status = self.client.get_collection(self.collection).status
+            status = _retry(self.client.get_collection, self.collection).status
             greens = greens + 1 if status == models.CollectionStatus.GREEN else 0
             if greens >= 2:
                 return
@@ -167,15 +234,16 @@ class QdrantStore:
         """Names of this collection's snapshots. Ones taken before an erasure still hold it."""
         if not self.on_server:
             return []
-        return [s.name for s in self.client.list_snapshots(self.collection)]
+        return [s.name for s in _retry(self.client.list_snapshots, self.collection)]
 
     def delete_by_owner(self, owner_id: str) -> int:
         """Delete every point whose metadata names this owner. Returns how many were deleted."""
         owner_filter = models.Filter(
             must=[models.FieldCondition(key="owner_id", match=models.MatchValue(value=owner_id))]
         )
-        n = self.client.count(self.collection, count_filter=owner_filter, exact=True).count
-        self.client.delete(
+        n = _retry(self.client.count, self.collection, count_filter=owner_filter, exact=True).count
+        _retry(
+            self.client.delete,
             self.collection,
             points_selector=models.FilterSelector(filter=owner_filter),
             wait=True,

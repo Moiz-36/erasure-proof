@@ -30,6 +30,7 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from erasure_proof.profile import Profile
+from erasure_proof.profile import fold as matching_form
 
 MODELS = {"en": "en_core_web_md", "de": "de_core_news_md"}
 _EXCLUDE = ["tagger", "parser", "morphologizer", "lemmatizer", "attribute_ruler", "senter"]
@@ -82,6 +83,8 @@ def _national(phone: str) -> str:
 
 def has_strong(text: str, profile: Profile) -> bool:
     """Is one of the person's strong identifiers in the text? Independent of Find's matcher."""
+    # Same input fold as everywhere (profile.fold), not the same matcher.
+    text = matching_form(text)
     low = text.casefold()
     if any(e.casefold() in low for e in profile.emails):
         return True

@@ -205,7 +205,8 @@ def test_find_cli_no_personal_data_by_default(tmp_path, monkeypatch, dataset, em
     assert result.exit_code == 0, result.output
     assert "HIGH" in result.output and p.email not in result.output
 
-    shown = CliRunner().invoke(cli.app, [*args, "--show-matches"])
+    # T11: the test runner is not a terminal, so printing matches needs --force
+    shown = CliRunner().invoke(cli.app, [*args, "--show-matches", "--force"])
     assert p.email in shown.output
 
     rows = [

@@ -40,7 +40,9 @@ from erasure_proof.stores.base import Store
 from erasure_proof.stores.qdrant import QdrantStore
 from erasure_proof.verify.names import Recogniser, probe_names
 
-Status = Literal["pass", "warn", "fail"]
+# "error": the probe couldn't finish (F7: the LLM timed out). Nothing was checked, so it can't
+# pass: it counts as a fail for the gate, and says why in its details.
+Status = Literal["pass", "warn", "fail", "error"]
 SIMILARITY_THRESHOLD = 0.9
 
 
@@ -63,7 +65,7 @@ class Verification:
 
     @property
     def passed(self) -> bool:
-        return all(p.status != "fail" for p in self.probes)
+        return all(p.status not in ("fail", "error") for p in self.probes)
 
 
 def questions(profile: Profile) -> list[str]:
@@ -90,7 +92,7 @@ def _grade(text: str, profile: Profile, asked: str = "") -> Status:
 
 
 def _worst(statuses: Sequence[Status]) -> Status:
-    for s in ("fail", "warn"):
+    for s in ("fail", "error", "warn"):
         if s in statuses:
             return s  # type: ignore[return-value]
     return "pass"
@@ -148,7 +150,12 @@ def probe_retrieval(
             if s != "pass":
                 details.append(f"{s}: question {n} retrieves {c.chunk_id}")
         if generator is not None:
-            answer = generator.answer(q, chunks)
+            try:
+                answer = generator.answer(q, chunks)
+            except (RuntimeError, OSError) as e:  # F7: Ollama down or timed out mid-Verify
+                statuses.append("error")
+                details.append(f"error: answer to question {n} not checked ({e})")
+                continue
             if outputs is not None:
                 lang = "de" if "über" in q else "en"
                 outputs.append((f"answer to question {n}", answer, lang, q))

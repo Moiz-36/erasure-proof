@@ -28,14 +28,17 @@ spaces, UTF-8.
 
 from __future__ import annotations
 
+import getpass
 import hashlib
 import hmac
 import json
 import os
+import socket
+import tempfile
 import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
@@ -56,10 +59,28 @@ FORMAT = "erasure-proof-report/1"
 # ---- keys and hashes ----------------------------------------------------------------------
 
 
+MIN_KEY_BYTES = 32  # FINDINGS T7: 256 bits, like the suppression keys
+
+
 def content_key() -> bytes | None:
-    """The company's content-hash key, from the environment. None if it isn't set."""
+    """The company's content-hash key, from the environment. None if it isn't set.
+
+    Raises ValueError if it isn't hex or is shorter than 32 bytes (T7): a short key lets anyone
+    holding a report brute-force the key, then test guesses against its hashes.
+    """
     raw = os.environ.get(CONTENT_KEY_ENV, "").strip()
-    return bytes.fromhex(raw) if raw else None
+    if not raw:
+        return None
+    try:
+        key = bytes.fromhex(raw)
+    except ValueError:
+        raise ValueError(f"{CONTENT_KEY_ENV} is not valid hex") from None
+    if len(key) < MIN_KEY_BYTES:
+        raise ValueError(
+            f"{CONTENT_KEY_ENV} is {len(key)} bytes; it must be at least {MIN_KEY_BYTES} bytes "
+            f"({MIN_KEY_BYTES * 2} hex characters)"
+        )
+    return key
 
 
 def content_hasher(key: bytes) -> Callable[[str], str]:
@@ -127,20 +148,156 @@ class Report:
         path = out_dir / f"{self.report_id}.jsonl"
         if path.exists():
             raise ReportError(f"{path} exists: a closed report is never rewritten")
-        with path.open("x", encoding="utf-8", newline="\n") as f:
-            for e in self.entries:
-                f.write(canonical(e) + "\n")
+        # Atomic (FINDINGS F6): written in full to a temporary file, then linked into place.
+        # A crash or a full disk halfway leaves no partial report, and os.link refuses to
+        # replace an existing file, so a closed report is still never overwritten.
+        tmp = path.with_suffix(".jsonl.tmp")
+        try:
+            with tmp.open("w", encoding="utf-8", newline="\n") as f:
+                for e in self.entries:
+                    f.write(canonical(e) + "\n")
+                f.flush()
+                os.fsync(f.fileno())
+            try:
+                os.link(tmp, path)
+            except FileExistsError as e:
+                raise ReportError(f"{path} exists: a closed report is never rewritten") from e
+            except OSError:
+                # No hard links (FAT/exFAT, some network shares): checked above that no report
+                # has this name, so moving the complete temporary file into place is safe.
+                os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
         return path
 
+    def lines(self) -> list[str]:
+        """The report as it would be written, for when the file itself can't be (E2)."""
+        return [canonical(e) for e in self.entries]
 
-def start(ticket_id: str, previous: VerifiedReport | None = None) -> Report:
+
+def check_writable(out_dir: Path) -> None:
+    """Raise OSError unless a report can be written to `out_dir` (FINDINGS E2).
+
+    Called before the erasure, so a bad folder stops the run while nothing has changed yet.
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    fd, probe = tempfile.mkstemp(dir=out_dir, prefix=".write-check-")
+    os.close(fd)
+    Path(probe).unlink()
+
+
+JOURNAL_SUFFIX = ".inprogress"
+
+
+def journal_path(out_dir: Path, ticket_id: str) -> Path:
+    """Where the run journal for one ticket lives (FINDINGS E24, F17).
+
+    Named by a hash of the ticket, so the name says nothing; the ticket itself is inside.
+    """
+    name = hashlib.sha256(ticket_id.encode("utf-8")).hexdigest()[:16]
+    return out_dir / f"{name}{JOURNAL_SUFFIX}"
+
+
+def begin_journal(out_dir: Path, ticket_id: str, operator: str | None = None) -> dict | None:
+    """Mark a run as started, just before its first change. Returns the earlier run's journal
+    if one for this ticket was never closed (that run was interrupted), else None.
+
+    An interrupted run is what a crash, Ctrl-C or a lost connection leaves: part erased and no
+    report. The re-run finishes the job, and its report names the run it resumed, so the gap in
+    the record is visible. The earliest start is kept: a journal is never overwritten.
+    Holds no personal data: ticket, start time, operator.
+    """
+    earlier = read_journal(out_dir, ticket_id)
+    if earlier is not None:
+        return earlier
+    path = journal_path(out_dir, ticket_id)
+    data = {
+        "ticket_id": ticket_id,
+        "started": datetime.now(UTC).isoformat(timespec="seconds"),
+        "operator": operator or default_operator(),
+        "changed": False,  # set by mark_changed before the first record changes
+    }
+    out_dir.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(JOURNAL_SUFFIX + ".tmp")
+    tmp.write_text(json.dumps(data), encoding="utf-8")
+    os.replace(tmp, path)
+    return None
+
+
+def read_journal(out_dir: Path, ticket_id: str) -> dict | None:
+    """The journal of an earlier run of this ticket that never wrote its report, or None."""
+    path = journal_path(out_dir, ticket_id)
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def mark_changed(out_dir: Path, ticket_id: str) -> None:
+    """Record in the journal that the run is about to change its first record (E24).
+
+    A run that died before this changed nothing in the stores, so a re-run that finds nothing
+    is still treated as a possible typo (E1). One that died after it had erased something.
+    """
+    path = journal_path(out_dir, ticket_id)
+    data = {**json.loads(path.read_text(encoding="utf-8")), "changed": True}
+    tmp = path.with_suffix(JOURNAL_SUFFIX + ".tmp")
+    tmp.write_text(json.dumps(data), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def end_journal(out_dir: Path, ticket_id: str) -> None:
+    """The run's report is written: the run is no longer in progress."""
+    journal_path(out_dir, ticket_id).unlink(missing_ok=True)
+
+
+def key_id(key: bytes) -> str:
+    """A stable name for a content key that doesn't reveal it (FINDINGS E26).
+
+    After a key rotation, a report's `id-hmac` values only make sense with the key that made
+    them; this says which one. An HMAC of a fixed label, so nothing about the key leaks.
+    """
+    return hmac.new(key, b"erasure-proof content key id", hashlib.sha256).hexdigest()[:16]
+
+
+def days_used(received: date, today: date | None = None) -> int:
+    """Days since the request arrived (E27). The calendar date in UTC, like the timestamps."""
+    return ((today or datetime.now(UTC).date()) - received).days
+
+
+def default_operator() -> str:
+    """Who ran this, for the report header (FINDINGS T2): `user@host`.
+
+    Some containers have no login name (no passwd entry); then "unknown", so the run isn't
+    stopped for it. It's what the OS says, not an authenticated identity: pass --operator to
+    name the person or team the company holds responsible.
+    """
+    try:
+        user = getpass.getuser()
+    except (OSError, KeyError, ImportError):
+        user = "unknown"
+    return f"{user}@{socket.gethostname()}"
+
+
+def start(
+    ticket_id: str,
+    previous: VerifiedReport | None = None,
+    content_key_id: str | None = None,
+    operator: str | None = None,
+    received: date | None = None,
+    resumed: Mapping[str, str] | None = None,
+) -> Report:
     r = Report()
     data: dict[str, Any] = {
         "format": FORMAT,
         "report_id": str(uuid.uuid4()),
         "ticket_id": ticket_id,
+        "operator": operator or default_operator(),  # T2: who ran it
         "tool": f"erasure-proof {_tool_version()}",
     }
+    if received is not None:  # E27: GDPR Art. 12(3) gives one month from receipt
+        data["request_received"] = received.isoformat()
+    if resumed is not None:  # E24: this run finishes one that was interrupted, with no report
+        data["resumes_interrupted_run"] = dict(resumed)
+    if content_key_id:
+        data["content_key_id"] = content_key_id
     if previous is not None:
         data["previous_report_id"] = previous.report_id
         data["previous_root"] = previous.root
@@ -157,6 +314,9 @@ def from_run(
     reviewer_id: str | None = None,
     has_content_key: bool = False,
     id_key: bytes | None = None,
+    operator: str | None = None,
+    received: date | None = None,
+    resumed: Mapping[str, str] | None = None,
 ) -> Report:
     """Build and close the report of one erasure run.
 
@@ -167,7 +327,17 @@ def from_run(
     random key per report.
     """
     scrub = _Scrubber(profile, id_key)
-    r = start(scrub(ticket_id, "ticket_id"))
+    r = start(
+        scrub(ticket_id, "ticket_id"),
+        content_key_id=key_id(id_key) if id_key else None,
+        operator=scrub(operator or default_operator(), "operator"),
+        received=received,
+        resumed=(
+            {"started": resumed["started"], "operator": scrub(resumed["operator"], "operator")}
+            if resumed
+            else None
+        ),
+    )
     for n, rnd in enumerate(run.rounds, 1):
         for s in rnd.plan.steps:
             data = {
@@ -225,10 +395,12 @@ def from_run(
         r.add("gap", {k: scrub(v, k) if isinstance(v, str) else v for k, v in g.items()})
     r.close(
         {
+            "status": status(run),
             "complete": run.complete,
             "rounds": len(run.rounds),
             "seconds": round(run.seconds, 2),
             "ids_replaced": scrub.replaced,
+            **({"days_used": days_used(received)} if received is not None else {}),
         }
     )
     assert_no_identifiers(r.entries, profile)
@@ -236,6 +408,13 @@ def from_run(
 
 
 _THRESHOLDS = {"similarity": SIMILARITY_THRESHOLD}
+
+
+def status(run: Run) -> str:
+    """'complete', 'incomplete' or 'nothing_found' (FINDINGS E1): what the confirmation may say."""
+    if run.nothing_found:
+        return "nothing_found"
+    return "complete" if run.complete else "incomplete"
 
 
 def gaps(run: Run, has_content_key: bool) -> list[dict]:
@@ -269,6 +448,15 @@ def gaps(run: Run, has_content_key: bool) -> list[dict]:
                 "(wal_capacity_mb)",
             }
         )
+    for loc, why in sorted(run.snapshots_unknown.items()):
+        out.append(
+            {
+                "kind": "snapshots_unknown",
+                "location": loc,
+                "what": f"snapshots could not be listed ({why}); check by hand: any taken before "
+                "this erasure still hold the person",
+            }
+        )
     for loc, names in sorted(run.snapshots.items()):
         for name in names:
             out.append(
@@ -299,17 +487,59 @@ def gaps(run: Run, has_content_key: bool) -> list[dict]:
                 "what": f"{CONTENT_KEY_ENV} was not set, so no content hashes were made",
             }
         )
-    if not run.complete:
-        out.append({"kind": "incomplete", "what": "Verify still failed after the last round"})
+    for loc, skipped in sorted(run.unscanned.items()):
+        for path, why in sorted(skipped.items()):
+            out.append(
+                {
+                    "kind": "not_scanned",
+                    "location": loc,
+                    "path": path,  # scrubbed like every ID if it names the person
+                    "what": f"not read ({why}); may still hold the person",
+                }
+            )
+    if run.nothing_found:
+        out.append(
+            {
+                "kind": "nothing_found",
+                "what": "no record matched the identifiers given; nothing was erased. Check "
+                "them for typos before confirming the erasure to the person",
+            }
+        )
+    elif not run.complete:
+        why = (
+            "Verify still failed after the last round"
+            if run.rounds and not run.rounds[-1].verification.passed
+            else "some records were not scanned (see not_scanned)"
+        )
+        out.append({"kind": "incomplete", "what": why})
     return out
 
 
-def followup(previous: VerifiedReport, events: Iterable[Mapping[str, str]]) -> Report:
+def followup(
+    previous: VerifiedReport, events: Iterable[Mapping[str, str]], operator: str | None = None
+) -> Report:
     """A new report for events after `previous` was closed. Its header names the old root."""
-    r = start(previous.ticket_id, previous)
+    r = start(previous.ticket_id, previous, operator=operator)
     for e in events:
         r.add("event", dict(e))
     r.close({"events": len(r.entries) - 1})
+    return r
+
+
+def lifted(ticket_id: str, entries: Sequence[Any], operator: str | None = None) -> Report:
+    """The report of a lifted suppression (E16): which entries went, by date and key version.
+
+    Like an erasure it's a closed, hash-chained report under its own ticket, so lifting a block
+    is as accountable as adding one. It holds no identifiers: the entries are keyed tokens, and
+    only their dates and key versions are written.
+    """
+    r = start(ticket_id, operator=operator)
+    for e in entries:
+        r.add(
+            "suppression_lifted",
+            {"mode": e.mode, "added": e.added, "key_version": e.key_version or "1"},
+        )
+    r.close({"status": "lifted", "entries": len(entries)})
     return r
 
 
@@ -342,14 +572,23 @@ def verify_report(path: Path, expected_root: str | None = None) -> VerifiedRepor
     the original, not a consistent rewrite."""
     problems: list[str] = []
     entries = []
-    with path.open(encoding="utf-8") as f:
-        for i, line in enumerate(f):
-            if not line.strip():
-                continue
-            try:
-                entries.append(json.loads(line))
-            except json.JSONDecodeError:
-                problems.append(f"line {i + 1}: not JSON")
+    # A malformed file is an invalid report, never a crash (attack report #5).
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except UnicodeDecodeError:
+        return VerifiedReport(False, ["not a UTF-8 text file"])
+    for i, line in enumerate(lines):
+        if not line.strip():
+            continue
+        try:
+            e = json.loads(line)
+        except json.JSONDecodeError:
+            problems.append(f"line {i + 1}: not JSON")
+            continue
+        if not isinstance(e, dict) or not isinstance(e.get("data", {}), dict):
+            problems.append(f"line {i + 1}: not a report entry")
+            continue
+        entries.append(e)
     if not entries:
         return VerifiedReport(False, ["empty report"])
     prev = GENESIS
@@ -412,9 +651,14 @@ class _Scrubber:
         return f"id-hmac:{digest[:32]}"
 
     def location(self, location: str, chunk_id: str, vectors_location: str) -> dict[str, str]:
-        out = {"location": self(location, "location"), "chunk_id": self(chunk_id, "chunk_id")}
-        if location == vectors_location:
-            out["point_id"] = point_id(chunk_id)  # a uuid5: no text of the ID survives
+        scrubbed = self(chunk_id, "chunk_id")
+        out = {"location": self(location, "location"), "chunk_id": scrubbed}
+        # The point ID is uuid5(public namespace, chunk_id): no text survives, but anyone who
+        # guesses the chunk ID can recompute it. So it is written only when the chunk ID itself
+        # could be written: for a scrubbed ID it would be a hash of the identifier (attack
+        # report #2, 2026-12-08). The keyed chunk_id hash already lets the company find it.
+        if location == vectors_location and scrubbed == chunk_id:
+            out["point_id"] = point_id(chunk_id)
         return out
 
 

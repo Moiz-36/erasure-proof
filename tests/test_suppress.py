@@ -1,6 +1,7 @@
 """Physical deletion (017) and the re-ingestion gate (018)."""
 
 import json
+import os
 
 import pytest
 
@@ -87,12 +88,13 @@ def test_hashed_list_without_its_key_refuses(tmp_path):
         sl.gates()
 
 
-def test_plain_list_round_trip(tmp_path):
-    sl = SuppressionList(tmp_path / "s.jsonl")
-    sl.add(FRED, mode="plain")
-    row = json.loads((tmp_path / "s.jsonl").read_text(encoding="utf-8"))
-    assert row["profile"]["last_name"] == "Hernandez"
-    assert screen([OWNED], sl.gates()).blocked == ["t1#0"]
+def test_a_plain_entry_from_an_old_list_is_still_read(tmp_path):
+    """T12: plain entries can't be written any more, but a list that has one still blocks."""
+    fields = ("first_name", "last_name", "emails", "phones", "ibans", "customer_ids", "gender")
+    old = {f: getattr(FRED, f) for f in fields}  # the shape `add(mode="plain")` used to write
+    row = {"mode": "plain", "added": "2026-11-27", "profile": old}
+    (tmp_path / "s.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
+    assert screen([OWNED], SuppressionList(tmp_path / "s.jsonl").gates()).blocked == ["t1#0"]
 
 
 def test_add_indexes_only_what_the_gate_lets_through(embedder):
@@ -170,6 +172,7 @@ def test_legacy_key_file_is_version_1(tmp_path, monkeypatch):
     monkeypatch.delenv(KEYS_ENV, raising=False)
     sl = SuppressionList(tmp_path / "list.jsonl")
     sl.key_path.write_text(KEY.hex(), encoding="utf-8")
+    os.chmod(sl.key_path, 0o600)  # T5: a key file others can read is refused
     legacy = Entry("hashed", "2026-11-27", tokens=tokens_for(FRED, KEY))
     sl.path.write_text(json.dumps(legacy.__dict__) + "\n", encoding="utf-8")
     assert screen([BODY_WITH_EMAIL], sl.gates()).redacted == ["k1#0"]

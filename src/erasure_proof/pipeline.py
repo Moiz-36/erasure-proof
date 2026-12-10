@@ -17,8 +17,10 @@ from dataclasses import dataclass, field
 
 from erasure_proof import erase
 from erasure_proof.embed import Embedder
+from erasure_proof.errors import ErasureProofError
 from erasure_proof.find import anchored_docs, find
 from erasure_proof.profile import Profile
+from erasure_proof.records import DERIVED_FROM
 from erasure_proof.stores.base import Store
 from erasure_proof.stores.qdrant import QdrantStore
 from erasure_proof.verify import Generator, Verification, verify
@@ -50,10 +52,37 @@ class Run:
     physical: dict[str, str] = field(default_factory=dict)
     # Snapshots that existed when the run ended. Taken before it, they still hold the person.
     snapshots: dict[str, list[str]] = field(default_factory=dict)
+    # Stores whose snapshots couldn't be listed (F9), with why: someone must look by hand.
+    snapshots_unknown: dict[str, str] = field(default_factory=dict)
+
+    # Records a store could not read (a symlink, an unsupported file type), per location:
+    # path -> why. Nobody looked at them, so the run can't be complete (attack report #7).
+    unscanned: dict[str, dict[str, str]] = field(default_factory=dict)
+
+    # Set by the caller when this run finishes one that was interrupted after it had changed
+    # records (E24, 022: the user's decision). Finding nothing is then "already erased", not a
+    # typo, so the run can be complete once Verify passes.
+    resumes_erasure: bool = False
+
+    @property
+    def nothing_found(self) -> bool:
+        """No round had anything to delete or redact (FINDINGS E1).
+
+        Usually a wrong identifier (a typo in the email), sometimes a person the company truly
+        holds nothing on. Either way it is not an erasure, so the run is never "complete".
+        """
+        if self.resumes_erasure:
+            return False
+        return bool(self.rounds) and not any(r.plan.steps for r in self.rounds)
 
     @property
     def complete(self) -> bool:
-        return bool(self.rounds) and self.rounds[-1].verification.passed
+        return (
+            bool(self.rounds)
+            and self.rounds[-1].verification.passed
+            and not self.unscanned
+            and not self.nothing_found
+        )
 
     @property
     def open_questions(self) -> list[erase.Question]:
@@ -86,6 +115,7 @@ def erase_person(
     spread: bool = True,
     names: Recogniser | None = None,
     content_hash: Callable[[str], str] | None = None,
+    before_change: Callable[[], None] | None = None,
 ) -> Run:
     """Erase one person. `vectors` is the store the RAG pipeline retrieves from (also in stores).
 
@@ -108,8 +138,13 @@ def erase_person(
 
     `content_hash`: a keyed hash function (report.content_hasher). Each record about to be
     deleted or redacted is hashed first, for the deletion report (005).
+
+    `before_change`: called once, just before the first record is changed (never if nothing
+    is found). The CLI marks its run journal there (E24), so a re-run knows whether the run it
+    resumes had erased anything.
     """
     t0 = time.perf_counter()
+    load_model(embedder)  # F2: fail here, while nothing has been changed yet
     lossless = [s.location for s in stores if getattr(s, "lossless_delete", False)]
     run = Run()
     old_vectors: dict[str, list[float]] = {}
@@ -139,6 +174,9 @@ def erase_person(
         p = erase.ask_near_copies(p, vectors.location, old_vectors)
 
         hashes = _hash_before(p, stores, content_hash) if content_hash else {}
+        if p.steps and before_change is not None:
+            before_change()
+            before_change = None  # once
         applied = erase.apply(p, stores, embedder)
         if ask_delete is not None:
             yes = []
@@ -164,10 +202,32 @@ def erase_person(
         run.rounds.append(Round(p, applied, v, hashes))
         if v.passed:
             break
+    if run.rounds:
+        _invalidate_late_derived(run, stores)
+    for store in stores:
+        skipped = getattr(store, "unscanned", None)
+        if skipped:
+            run.unscanned[store.location] = dict(skipped)
     if compact:
         _compact(run, stores)
     run.seconds = time.perf_counter() - t0
     return run
+
+
+def load_model(embedder: Embedder) -> None:
+    """Embed one string so a lazily loaded model loads now (F2).
+
+    The model is first needed to re-embed redacted records, which happens after the deletes.
+    If it can't load there (offline, out of memory), the run stops halfway with no report.
+    Loading it up front turns that into a clean failure before anything is touched.
+    """
+    try:
+        embedder.embed(["warm-up"])
+    except Exception as e:  # any load error; KeyboardInterrupt still goes through
+        raise ErasureProofError(
+            f"The embedding model could not be loaded ({e}). Nothing was changed. "
+            "Check the network (the model downloads once) and free memory, then run again."
+        ) from e
 
 
 def _hash_before(
@@ -186,6 +246,31 @@ def _hash_before(
     return out
 
 
+def _invalidate_late_derived(run: Run, stores: Sequence[Store]) -> None:
+    """Drop cache entries built from a chunk this run deleted or redacted (FINDINGS E23).
+
+    Find flags a cache entry while its source chunk is still there to be hit. The RAG app can
+    still cache an answer from that chunk while the run is going on, after the chunk is gone,
+    and Find would never see the link again. So, last thing: any entry whose sources include a
+    chunk the run acted on is invalidated, and counted as deleted in the last round.
+    """
+    acted = {pair for r in run.rounds for pair in r.applied.deleted + r.applied.redacted}
+    for store in stores:
+        source = getattr(store, "derived_location", None)
+        if source is None:
+            continue
+        mine = {cid for loc, cid in acted if loc == source}
+        stale = [
+            c.chunk_id
+            for c in store.iter_chunks()
+            if mine & set(c.metadata.get(DERIVED_FROM, ()))
+            and (store.location, c.chunk_id) not in acted
+        ]
+        if stale:
+            store.delete_chunks(stale)
+            run.rounds[-1].applied.deleted += [(store.location, cid) for cid in stale]
+
+
 def _compact(run: Run, stores: Sequence[Store]) -> None:
     """Rewrite the files of every store this run changed (deleted, redacted or invalidated in).
 
@@ -195,6 +280,23 @@ def _compact(run: Run, stores: Sequence[Store]) -> None:
     for store in stores:
         if store.location not in changed or not hasattr(store, "compact"):
             continue
-        done = store.compact()
-        run.physical[store.location] = "compacted" if done else "nothing on disk (in-memory)"
-        run.snapshots[store.location] = store.snapshots()
+        try:
+            done = store.compact()
+        except TimeoutError as e:
+            # FINDINGS F4: this happens after the erasure. Crashing here loses the report for an
+            # erasure that did happen, so it becomes a gap. The optimizer usually finishes on its
+            # own later; nobody has confirmed it, so the report doesn't claim it.
+            run.physical[store.location] = (
+                f"compaction not confirmed: {e}. The deleted text may still be in the segment "
+                "files until it finishes; check later that the collection's status is green"
+            )
+        except Exception as e:  # noqa: BLE001 - F9: after the erasure, any failure is a gap
+            run.physical[store.location] = (
+                f"compaction failed: {e}. The deleted text may still be in the segment files"
+            )
+        else:
+            run.physical[store.location] = "compacted" if done else "nothing on disk (in-memory)"
+        try:
+            run.snapshots[store.location] = store.snapshots()
+        except Exception as e:  # noqa: BLE001 - F9: permissions, connection; never a crash here
+            run.snapshots_unknown[store.location] = str(e).splitlines()[0]

@@ -26,14 +26,24 @@ DECISIONS.md, open question "spaCy or Presidio".
 
 from __future__ import annotations
 
+import html
 import re
+import unicodedata
 from dataclasses import dataclass
 from functools import cache
 from itertools import pairwise
 
 from rapidfuzz.distance import OSA
 
-from erasure_proof.profile import Profile, Variant, name_key, phone_key
+from erasure_proof.profile import (
+    DEFAULT_COUNTRY,
+    FOLD,
+    Profile,
+    Variant,
+    fold,
+    name_key,
+    split_phone,
+)
 
 FUZZY_MAX_EDITS = 1
 FUZZY_MIN_LEN = 5
@@ -56,16 +66,24 @@ def find_in_text(text: str, profile: Profile, fuzzy: bool = True) -> list[Match]
     """Every non-overlapping mention of the person in `text`. Longest match wins an overlap.
 
     Exact matches always beat fuzzy ones at the same place, so a fuzzy hit only fills a gap.
+
+    Matching runs on a normalised copy (NFC, no zero-width characters; attack report #3):
+    "Müller" stored as u + combining diaeresis (macOS, PDF extracts) and an email with a
+    zero-width space pasted into it are found. Spans and text refer to the original, so
+    Erase redacts the right characters, the invisible ones included.
     """
+    norm, starts, ends = normalise(text)
     found: list[Match] = []
     for v in profile.variants:
-        for m in _pattern(v).finditer(text):
+        for m in _pattern(v).finditer(norm):
             found.append(Match(v, m.start(), m.end(), m.group()))
     if fuzzy:
         exact = list(found)
-        for m in _fuzzy_names(text, profile):
+        for m in _fuzzy_names(norm, profile):
             if not any(m.start < e.end and e.start < m.end for e in exact):
                 found.append(m)
+    if norm is not text:
+        found = [to_original(m, text, starts, ends) for m in found]
 
     # Several variants can hit the same place ("Mr. Jones" and "Mr Jones" both match "Mr. Jones";
     # "+49 151 2215279" and "0151 2215279" both match a phone). Keep the longest, then the first.
@@ -76,6 +94,87 @@ def find_in_text(text: str, profile: Profile, fuzzy: bool = True) -> list[Match]
             continue
         out.append(m)
     return out
+
+
+def normalise(text: str) -> tuple[str, list[int], list[int]]:
+    """(the text in matching form, original start and end of each of its characters).
+
+    Matching form is `profile.fold`: NFKC, apostrophe and dash variants unified, invisible
+    characters dropped (FINDINGS E4-E6), the same fold the profile's input gets.
+
+    Escapes are decoded as one unit each (FINDINGS E12-E14): JSON "\\u00fc", HTML "&uuml;" or
+    "&#64;", and quoted-printable "=C3=BC" or a soft line break "=\\r\\n". Every character a
+    unit decodes to maps back to the whole unit, so a redaction removes the escape itself.
+
+    Done per unit (an escape, or a base character with the combining marks after it), so every
+    normalised character knows which original characters it came from. Text that is already
+    clean is returned as the same object, and the maps are empty.
+    """
+    if not _ESCAPE.search(text) and (
+        text.isascii()
+        or (unicodedata.is_normalized("NFKC", text) and not any(ord(ch) in FOLD for ch in text))
+    ):
+        return text, [], []
+    out: list[str] = []
+    starts: list[int] = []
+    ends: list[int] = []
+    i = 0
+    while i < len(text):
+        m = _ESCAPE.match(text, i)
+        if m:
+            j, piece = m.end(), fold(_decode(m))
+        else:
+            j = i + 1
+            while j < len(text) and unicodedata.combining(text[j]):
+                j += 1
+            piece = fold(text[i:j])
+        out.append(piece)
+        starts += [i] * len(piece)
+        ends += [j] * len(piece)
+        i = j
+    return "".join(out), starts, ends
+
+
+# One escape unit. Quoted-printable is a run of "=XX" (UTF-8 bytes of one or more characters)
+# or a soft line break; upper-case hex only, as the standard writes it, so "x=40" in ordinary
+# prose stays rare. HTML named entities must end in ";" ("R&D" is not one).
+_ESCAPE = re.compile(
+    r"\\u(?P<u>[0-9a-fA-F]{4})"
+    r"|&#(?P<dec>\d{1,7});|&#[xX](?P<hex>[0-9a-fA-F]{1,6});|&(?P<name>[A-Za-z][A-Za-z0-9]{1,31});"
+    r"|(?P<soft>=\r?\n)|(?P<qp>(?:=[0-9A-F]{2})+)"
+)
+
+
+def _decode(m: re.Match[str]) -> str:
+    """What one escape unit stands for; the unit itself if it isn't a real escape."""
+    if m["soft"]:
+        return ""
+    if m["qp"]:
+        raw = bytes.fromhex(m["qp"].replace("=", ""))
+        try:
+            return raw.decode("utf-8")
+        except UnicodeDecodeError:
+            return raw.decode("latin-1")
+    if m["u"]:
+        return chr(int(m["u"], 16))
+    if m["dec"] or m["hex"]:
+        code = int(m["dec"]) if m["dec"] else int(m["hex"], 16)
+        return chr(code) if code <= 0x10FFFF else m.group()
+    decoded = html.unescape(m.group())
+    return decoded  # an unknown name ("&foo;") comes back unchanged
+
+
+def to_original(m: Match, original: str, starts: list[int], ends: list[int]) -> Match:
+    """The same match, with its span and text in the original string."""
+    # Invisible characters inside the match (a zero-width space in an email) fall between its
+    # first and last character, so the original span covers them and Erase removes them too.
+    start, end = starts[m.start], ends[m.end - 1]
+    return Match(m.variant, start, end, original[start:end])
+
+
+# Separators allowed between the digits of a phone number: up to three of space, tab, slash,
+# dot, dash and brackets, so "(0151) 2215279", "+49 (151) 221 52 79" and "0151/221-5279" match.
+_PHONE_SEP = r"[ \t/().-]{0,3}"
 
 
 @cache
@@ -91,15 +190,21 @@ def _pattern(v: Variant) -> re.Pattern[str]:
     if v.kind == "email":
         return re.compile(rf"(?<![\w.+-]){re.escape(v.text)}(?![\w-])", re.IGNORECASE)
     if v.kind == "phone":
-        digits = phone_key(v.text)
-        sep = r"[ \t/().-]?"
-        body = sep.join(digits)
-        return re.compile(rf"(?<![\d+])(?:\+49|0049|0){sep}{body}(?!\d)")
+        cc, nsn = split_phone(v.text)
+        sep = _PHONE_SEP
+        body = sep.join(nsn)
+        # International: +CC or 00CC, then an optional trunk zero written "(0)".
+        prefix = rf"(?:\+|00){cc}{sep}(?:\(0\){sep})?"
+        if cc == DEFAULT_COUNTRY:  # a national number in a German company is a German one
+            prefix = rf"(?:{prefix}|\(?0{sep})"
+        return re.compile(rf"(?<![\d+]){prefix}{body}(?!\d)")
     if v.kind == "iban":
         body = " ?".join(re.escape(ch) for ch in re.sub(r"\s", "", v.text))
         return re.compile(rf"(?<![A-Z0-9]){body}(?![0-9])", re.IGNORECASE)
-    # customer_id
-    return re.compile(rf"(?<!\w){re.escape(v.text)}(?!\w)", re.IGNORECASE)
+    # customer_id: one optional separator between characters (FINDINGS E8), so "P01" also
+    # matches "P-01", "P 01" and "p.01", but never part of a longer ID ("P-012", "P010").
+    body = "[-_ ./]?".join(re.escape(ch) for ch in v.text if ch.isalnum())
+    return re.compile(rf"(?<![\w-]){body}(?![\w]|-\w)", re.IGNORECASE)
 
 
 def _fuzzy_names(text: str, profile: Profile) -> list[Match]:

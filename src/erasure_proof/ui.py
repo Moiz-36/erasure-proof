@@ -18,9 +18,16 @@ from contextlib import contextmanager
 from rich.console import Console
 from rich.table import Table
 
-STYLE = {"ok": "green", "pass": "green", "warn": "yellow", "fail": "bold red", "info": "cyan"}
-_FANCY = {"ok": "✓", "pass": "✓", "warn": "!", "fail": "✗", "info": "·"}
-_ASCII = {"ok": "+", "pass": "+", "warn": "!", "fail": "x", "info": "-"}
+STYLE = {
+    "ok": "green",
+    "pass": "green",
+    "warn": "yellow",
+    "fail": "bold red",
+    "error": "bold red",
+    "info": "cyan",
+}
+_FANCY = {"ok": "✓", "pass": "✓", "warn": "!", "fail": "✗", "error": "✗", "info": "·"}
+_ASCII = {"ok": "+", "pass": "+", "warn": "!", "fail": "x", "error": "x", "info": "-"}
 
 
 def console(err: bool = False) -> Console:
@@ -49,7 +56,8 @@ def symbol(status: str, c: Console) -> str:
 def badge(status: str, c: Console, width: int = 4) -> str:
     """'PASS' / 'FAIL' / 'WARN' in its colour, padded so columns line up."""
     word = status.upper()
-    return f"[{STYLE.get(status, '')}]{word:<{width}}[/]"
+    style = STYLE.get(status)
+    return f"[{style}]{word:<{width}}[/]" if style else f"{word:<{width}}"  # unknown: plain
 
 
 def table(*columns: str, title: str | None = None) -> Table:

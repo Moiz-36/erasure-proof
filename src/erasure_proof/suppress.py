@@ -17,7 +17,9 @@ is itself processing of personal data, so it holds as little as works. Two forms
 the benchmark can compare them:
 
   plain   the profile (name, emails, phones, IBANs, customer IDs) as given. Full Find matching,
-          typos included. The list is a readable record of who asked to be erased.
+          typos included. The list is a readable record of who asked to be erased, so it is
+          never written to the list (T12): only the benchmark builds it, in memory. Plain
+          entries in an older list are still read.
   hashed  only keyed HMAC-SHA256 tokens of the normalised identifiers, with the key in a
           separate file. Nobody can read the list, or test a guess against it, without the key.
           Matching extracts candidates from the text (emails, phone numbers, IBANs, word runs)
@@ -32,6 +34,7 @@ import json
 import os
 import re
 import secrets
+import warnings
 from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
@@ -40,10 +43,12 @@ from pathlib import Path
 from typing import Literal, Protocol
 
 from erasure_proof import erase
+from erasure_proof.errors import ErasureProofError
 from erasure_proof.find import Hit, hits_for, spread_by_document
-from erasure_proof.find.content import _WORD, Match, find_in_text
+from erasure_proof.find.content import _WORD, Match, find_in_text, normalise, to_original
 from erasure_proof.find.metadata import owned_by
 from erasure_proof.profile import (
+    STRENGTH,
     Kind,
     Profile,
     Variant,
@@ -94,7 +99,11 @@ class ProfileGate:
 _NAME_GAP = re.compile(r"[\s.,-]+")
 _MAX_NAME_WORDS = 5
 _EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-_PHONE = re.compile(r"(?<![\d+])(?:\+49|0049|0)[ \t/().-]?\d(?:[ \t/().-]?\d)*")
+# Any country (+44 …, 0044 …) or a national number, brackets allowed, as in content.py.
+_PHONE = re.compile(
+    r"(?<![\d+])(?:(?:\+|00)\d{1,3}[ \t/().-]{0,3}(?:\(0\)[ \t/().-]{0,3})?|\(?0)"
+    r"[ \t/().-]{0,3}\d(?:[ \t/().-]{0,3}\d)*"
+)
 _IBAN = re.compile(r"(?<![A-Z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]){8,32}", re.IGNORECASE)
 _ID = re.compile(r"(?<![\w-])[\w-]+(?![\w-])")
 
@@ -135,12 +144,16 @@ class HashedGate:
         return None
 
     def matches(self, text: str) -> list[Match]:
-        found = (self._names(text) if "name" in self.tokens else []) + self._strong(text)
+        # On the normalised text, spans mapped back, as in find_in_text (attack report #3).
+        norm, starts, ends = normalise(text)
+        found = (self._names(norm) if "name" in self.tokens else []) + self._strong(norm)
         found.sort(key=lambda m: (m.start, -(m.end - m.start)))
         out: list[Match] = []
         for m in found:  # longest match wins an overlap, as in find_in_text
             if not (out and m.start < out[-1].end):
                 out.append(m)
+        if norm is not text:
+            out = [to_original(m, text, starts, ends) for m in out]
         return out
 
     def _match(self, kind: Kind, text: str, start: int, end: int) -> Match:
@@ -228,6 +241,8 @@ class Entry:
 
 
 KEYS_ENV = "ERASURE_PROOF_SUPPRESSION_KEYS"
+# File modes mean nothing on Windows (os.stat says 0o666 for any writable file), so T5 is POSIX.
+_POSIX = os.name == "posix"
 
 
 class SuppressionList:
@@ -258,24 +273,57 @@ class SuppressionList:
             return {v.strip(): bytes.fromhex(k.strip()) for v, k in pairs}
         if not self.key_path.exists():
             return {}
+        self._check_private()
         text = self.key_path.read_text(encoding="utf-8").strip()
         if not text.startswith("{"):  # a key file from before versions: one bare hex key
             return {"1": bytes.fromhex(text)}
         return {v: bytes.fromhex(k) for v, k in json.loads(text).items()}
+
+    def _check_private(self) -> None:
+        """Raise RuntimeError if anyone but the owner can read the key file (FINDINGS T5).
+
+        Key plus list lets anyone test "was this person erased?", so a key others can read is
+        refused rather than used. Key files from v0.1.0 were written with the default mode
+        (usually 0644) and need one `chmod 600` after the upgrade; the message says so.
+        """
+        if not _POSIX:
+            return
+        mode = os.stat(self.key_path).st_mode
+        if mode & 0o077:
+            raise ErasureProofError(
+                f"the suppression key {self.key_path} can be read by other users "
+                f"(mode {mode & 0o777:o}): run `chmod 600 {self.key_path}`, or keep the keys in "
+                f"{KEYS_ENV}"
+            )
 
     def _newest(self, create: bool) -> tuple[str, bytes] | None:
         keys = self.keys()
         if not keys:
             if not create:
                 return None
+            self.check_can_add()
             keys = self._write_new_key({})
         version = max(keys, key=int)
         return version, keys[version]
 
+    def check_can_add(self) -> None:
+        """Raise RuntimeError if a new entry would be added under a lost key (FINDINGS E15).
+
+        Hashed entries with no key to match them mean the key file was deleted or not restored.
+        Making a fresh key then would leave every earlier erasure unmatchable for good, so the
+        user must restore the key first. Also checks every entry's key version is there.
+        """
+        if not self.keys() and any(e.mode == "hashed" for e in self.entries()):
+            raise ErasureProofError(
+                f"the suppression list {self.path} has entries but its key is missing "
+                f"({self.key_path.name} or {KEYS_ENV}): restore it before erasing anyone else"
+            )
+        self.gates()  # raises if any entry's key version is missing
+
     def rotate_key(self) -> str:
         """Add a new key version for new entries; old versions stay for matching. Key file only."""
         if os.environ.get(KEYS_ENV):
-            raise RuntimeError(
+            raise ErasureProofError(
                 f"keys come from {KEYS_ENV}: add the new version in the secret store"
             )
         keys = self._write_new_key(self.keys())
@@ -283,44 +331,151 @@ class SuppressionList:
 
     def _write_new_key(self, keys: dict[str, bytes]) -> dict[str, bytes]:
         if os.environ.get(KEYS_ENV):
-            raise RuntimeError(f"{KEYS_ENV} is set but empty")
+            raise ErasureProofError(f"{KEYS_ENV} is set but empty")
         version = str(max(map(int, keys), default=0) + 1)
-        keys = {**keys, version: secrets.token_bytes(32)}
+        new = {**keys, version: secrets.token_bytes(32)}
+        text = json.dumps({v: k.hex() for v, k in new.items()}, indent=2)
         self.key_path.parent.mkdir(parents=True, exist_ok=True)
-        self.key_path.write_text(
-            json.dumps({v: k.hex() for v, k in keys.items()}, indent=2), encoding="utf-8"
-        )
-        return keys
+        if not keys:
+            # The first key (FINDINGS E19): created only if no file exists, so two processes
+            # making the first key at once can't overwrite each other. The loser uses the
+            # winner's key instead of its own.
+            try:
+                fd = os.open(self.key_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            except FileExistsError:
+                return self.keys()
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(text)
+            return new
+        # A rotation: written in full beside the old file, then swapped in.
+        tmp = self.key_path.with_suffix(self.key_path.suffix + ".tmp")
+        tmp.unlink(missing_ok=True)  # a leftover from a crash could have any mode
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)  # T5: private, like v1
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, self.key_path)
+        return new
 
     def add(self, profile: Profile, mode: Mode = "hashed") -> Entry:
         added = datetime.now(UTC).date().isoformat()
-        if mode == "plain":
-            fields = (
-                "first_name",
-                "last_name",
-                "emails",
-                "phones",
-                "ibans",
-                "customer_ids",
-                "gender",
+        if mode != "hashed":
+            # T12 (022, decided 2026-12-08): a list of erased people written in the clear is a
+            # leak of exactly the people who asked to be forgotten. Plain entries already in a
+            # list are still read, so they keep blocking; the benchmark's plain comparison
+            # builds `ProfileGate`s in memory and never writes them.
+            raise ValueError(
+                f"mode {mode!r}: the suppression list only stores hashed entries; plain "
+                "profiles are no longer written (FINDINGS T12)"
             )
-            entry = Entry("plain", added, profile={f: getattr(profile, f) for f in fields})
-        else:
-            version, key = self._newest(create=True)
-            tokens = tokens_for(profile, key)
-            entry = Entry(
-                "hashed", added, tokens=tokens, gender=profile.gender, key_version=version
-            )
+        version, key = self._newest(create=True)
+        tokens = tokens_for(profile, key)
+        entry = Entry("hashed", added, tokens=tokens, gender=profile.gender, key_version=version)
+        # Idempotent (F3): the entry is added before applying, so re-running a run that died
+        # halfway is the normal recovery. The same person under the same key isn't added twice.
+        same = (entry.mode, entry.tokens, entry.profile, entry.gender, entry.key_version)
+        rows, cut = self._read()
+        for _, old in rows:
+            if (old.mode, old.tokens, old.profile, old.gender, old.key_version) == same:
+                return old
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        if cut is not None:  # F10: drop the cut-off line, so the new one isn't glued to it
+            with self.path.open("r+b") as f:
+                f.truncate(cut)
         with self.path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(asdict(entry), ensure_ascii=False) + "\n")
+            f.flush()
+            os.fsync(f.fileno())  # F10: on disk before the first delete relies on it (F3)
         return entry
 
-    def entries(self) -> list[Entry]:
+    def lift(self, profile: Profile) -> list[Entry]:
+        """Remove the entries for this person, so their new documents can be indexed (E16).
+
+        An entry is lifted if it shares at least one strong identifier (email, phone, IBAN,
+        customer ID) with `profile`: the person comes back as a customer with the same email,
+        and every block for them goes. A name alone is refused, because it could lift a
+        namesake's block. Returns the lifted entries; with none, the file is left untouched.
+        The caller holds the list's lock (as `erase` does) and writes the lift's report.
+        """
+        if not profile.strong_variants:
+            raise ValueError(
+                "lifting a suppression needs a strong identifier (email, phone, IBAN or "
+                "customer ID): a name alone could lift a namesake's block"
+            )
         if not self.path.exists():
             return []
-        with self.path.open(encoding="utf-8") as f:
-            return [Entry(**json.loads(line)) for line in f if line.strip()]
+        keys: dict[str, bytes] | None = None
+        mine: dict[str, set[tuple[str, str]]] = {}  # key version -> (kind, token)
+        given = {(v.kind, v.key) for v in profile.strong_variants}
+        kept, lifted = [], []
+        for line, e in self._read()[0]:  # a cut-off last line (F10) is dropped by the rewrite
+            if e.mode == "plain":
+                theirs = {(v.kind, v.key) for v in Profile(**e.profile).strong_variants}
+                hit = bool(theirs & given)
+            else:
+                version = e.key_version or "1"
+                if version not in mine:
+                    keys = self.keys() if keys is None else keys
+                    if version not in keys:
+                        raise ErasureProofError(f"suppression key version {version} is missing")
+                    mine[version] = {
+                        (kind, t)
+                        for kind, ts in tokens_for(profile, keys[version]).items()
+                        if STRENGTH[kind] == "strong"
+                        for t in ts
+                    }
+                theirs = {(kind, t) for kind, ts in e.tokens.items() for t in ts}
+                hit = bool(theirs & mine[version])
+            (lifted if hit else kept).append((e, line))
+        if not lifted:
+            return []
+        # Atomic, like the source-file redaction (F1): the whole list is written beside the old
+        # one, then swapped in. A crash halfway leaves the old list, never half of one.
+        tmp = self.path.with_suffix(self.path.suffix + ".tmp")
+        with tmp.open("w", encoding="utf-8", newline="") as f:
+            f.writelines(line if line.endswith("\n") else line + "\n" for _, line in kept)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, self.path)
+        return [e for e, _ in lifted]
+
+    def _read(self) -> tuple[list[tuple[str, Entry]], int | None]:
+        """(raw line, entry) for every entry, and where a cut-off last line starts, if any.
+
+        F10: a crash halfway through an append leaves a last line with no newline that isn't
+        valid JSON. Its `add` never returned, so that run never erased anyone (F3) and its
+        re-run adds the person again: the line is skipped with a warning, and the next `add`
+        removes it. Anything else that doesn't parse is damage and still raises.
+        """
+        if not self.path.exists():
+            return [], None
+        # Bytes, split on b"\n" only: offsets must be exact for the truncate, and on Windows
+        # text-mode appends write "\r\n".
+        raw_lines = self.path.read_bytes().split(b"\n")
+        out, cut = [], None
+        offset = 0
+        for i, raw in enumerate(raw_lines):
+            last = i == len(raw_lines) - 1  # after the final b"\n": no newline of its own
+            start, offset = offset, offset + len(raw) + (0 if last else 1)
+            line = raw.decode("utf-8")
+            if not line.strip():
+                continue
+            try:
+                out.append((line.rstrip("\r") + "\n", Entry(**json.loads(line))))
+            except ValueError:
+                if last:
+                    warnings.warn(
+                        f"{self.path}: the last line was cut off (a crash mid-append) and is "
+                        "skipped; the next erasure removes it",
+                        UserWarning,
+                        stacklevel=3,
+                    )
+                    cut = start
+                    break
+                raise
+        return out, cut
+
+    def entries(self) -> list[Entry]:
+        return [e for _, e in self._read()[0]]
 
     def gates(self) -> list[Gate]:
         out: list[Gate] = []
@@ -332,7 +487,7 @@ class SuppressionList:
             keys = self.keys() if keys is None else keys
             version = e.key_version or "1"
             if version not in keys:
-                raise RuntimeError(
+                raise ErasureProofError(
                     f"suppression key version {version} is missing: its entries can't be checked"
                 )
             out.append(
