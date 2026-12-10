@@ -14,7 +14,9 @@ numbers and the alternatives, is in [DECISIONS.md](DECISIONS.md).
 ![Find, erase and verify one person, then check the deletion report against its root hash](docs/demo.gif)
 
 Real output on the synthetic dataset, with only the waiting cut. The WARN lines are hits
-Verify hands to a human instead of erasing them, such as name-only mentions (009).
+Verify hands to a human instead of erasing them, such as name-only mentions (009). So the run
+ends **complete, pending review**: the 7 records waiting for a person are stated in the
+confirmation, not hidden (COMPLIANCE C1).
 Re-record it with `uv run --group demo python docs/demo/make_demo.py`.
 
 ## Results (2,000 synthetic documents, 50 erasure requests, every store)

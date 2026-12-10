@@ -195,3 +195,9 @@ def test_C8_followup_records_a_notified_recipient(monkeypatch, embedder, tmp_pat
     assert out.exit_code == 0, out.output
     lines = next((tmp_path / "f").glob("*.jsonl")).read_text(encoding="utf-8")
     assert "recipient_notified" in lines and "Acme Payroll GmbH" in lines
+
+
+def test_C1_cli_summary_line_matches_the_report_status(monkeypatch, embedder, tmp_path):
+    _cli(monkeypatch, embedder, _store(embedder, OWNED, NAME_ONLY))
+    out = _erase(tmp_path)
+    assert "COMPLETE, PENDING REVIEW" in out.output  # not a bare "COMPLETE" (C1)

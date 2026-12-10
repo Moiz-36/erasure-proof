@@ -1583,6 +1583,10 @@ pending reviews (honest, but every real run would end "incomplete", and the stat
 meaning anything); or keep `complete` and only change the wording (the status in the report
 would still overclaim).
 
+**Found while re-recording the demo:** the CLI's summary line still said a bare `COMPLETE`
+for a `complete_pending_review` run. It now says `COMPLETE, PENDING REVIEW … N for a human`
+(`test_C1_cli_summary_line_matches_the_report_status`).
+
 **C2 behaviour to know:** `rescreen` follows the gate's rules exactly, so a record with no
 owner tag that holds an erased person's email is *redacted*, not deleted, as for an upload.
 

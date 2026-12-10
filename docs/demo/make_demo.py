@@ -144,6 +144,8 @@ def color_for(line: str) -> str:
         return "comment"
     if s.startswith("$"):
         return "cmd"
+    if "PENDING REVIEW" in s or "await review" in s or "awaits review" in s:
+        return "warn"  # C1: finished, but records wait for a human
     if "PASS" in s or s.startswith(("OK:", "COMPLETE")):
         return "pass"
     if "WARN" in s or s.startswith("warn:"):

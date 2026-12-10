@@ -635,6 +635,12 @@ def erase_cmd(
             f"\n[bold yellow]{NOTHING_FOUND}[/] Nothing was erased ({len(run.rounds)} round(s)). "
             "The report says so; don't confirm an erasure to the person."
         )
+    elif run.complete and report.pending(run):
+        # C1: Verify passed, but the report's status is complete_pending_review.
+        c.print(
+            f"\n[bold yellow]COMPLETE, PENDING REVIEW[/] after {len(run.rounds)} round(s), "
+            f"{run.seconds:.1f}s: {report.pending(run)} for a human"
+        )
     elif run.complete:
         c.print(f"\n[bold green]COMPLETE[/] after {len(run.rounds)} round(s), {run.seconds:.1f}s")
     else:
