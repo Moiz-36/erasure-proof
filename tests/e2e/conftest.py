@@ -24,6 +24,18 @@ def pytest_collection_modifyitems(items):
                 item.add_marker(skip)
 
 
+def pytest_terminal_summary(terminalreporter):
+    """On GitHub, show each failure as an annotation: the log itself can't be read without an
+    account."""
+    if not os.environ.get("GITHUB_ACTIONS"):
+        return
+    for r in terminalreporter.getreports("failed") + terminalreporter.getreports("error"):
+        text = r.longreprtext[-3000:]
+        for char, code in (("%", "%25"), ("\r", "%0D"), ("\n", "%0A")):
+            text = text.replace(char, code)
+        terminalreporter.write_line(f"::error title={r.nodeid.split('::')[-1]}::{text}")
+
+
 @pytest.fixture(scope="session")
 def server(tmp_path_factory):
     home = tmp_path_factory.mktemp("qdrant")

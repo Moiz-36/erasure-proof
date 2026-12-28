@@ -75,6 +75,6 @@ jobs:
         run: |
           curl -sSfL -o qdrant.zip https://github.com/qdrant/qdrant/releases/download/v1.20.2/qdrant-x86_64-pc-windows-msvc.zip
           echo "7a5290b9ef1b204b250a1626ddafec580647ba3cc62ba1630b3a8efdc2718b32  qdrant.zip" | sha256sum -c -
-          mkdir qdrant && unzip -q qdrant.zip -d qdrant
+          7z x -oqdrant qdrant.zip  # this runner has no unzip
       - name: End-to-end tests
         run: E2E_QDRANT="$(cygpath -m "$PWD/qdrant/qdrant.exe")" uv run pytest -q tests/e2e -k "J7 or J9" --durations=5
