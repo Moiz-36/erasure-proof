@@ -4,7 +4,7 @@ Run 2026-12-10 with the `compliance-review` skill, on commit `e57a026` (343 test
 Read: README.md, DECISIONS.md, `report.py`, `pipeline.py`, `cli.py`, `suppress.py`, `verify/`.
 This is an engineering review against the regulation's text, **not legal advice**.
 
-IDs C1–C11. Same rule as [FINDINGS.md](FINDINGS.md): each one gets a failing test first, or a
+IDs C1–C11. Same rule as for the other findings: each one gets a failing test first, or a
 decision in DECISIONS.md, before it's closed.
 
 ---

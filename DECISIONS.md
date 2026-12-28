@@ -1599,7 +1599,7 @@ owner tag that holds an erased person's email is *redacted*, not deleted, as for
 ## 024 — Second failure-mode review: G1–G17, fixed test-first
 
 **Status:** Decided by the user (2026-12-28): took Claude's proposals as built.
-Tests: `tests/test_failure_modes.py` (56). The full list is in docs/FINDINGS.md, section G.
+Tests: `tests/test_failure_modes.py` (56), named after the finding each one proves fixed.
 
 | # | Choice | Built | Alternative, and why not |
 |---|---|---|---|
