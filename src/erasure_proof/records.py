@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections.abc import Iterator
+from dataclasses import dataclass, field, replace
 from typing import Any
+
+from erasure_proof.errors import ErasureProofError
 
 _CORE_FIELDS = ("chunk_id", "doc_id", "owner_id", "text")
 
@@ -34,6 +37,13 @@ class Chunk:
 
     @classmethod
     def from_payload(cls, payload: dict[str, Any]) -> Chunk:
+        # G14: a collection written by another tool. Say so, instead of a KeyError in Find.
+        missing = [k for k in ("chunk_id", "doc_id", "text") if not isinstance(payload.get(k), str)]
+        if missing:
+            raise ErasureProofError(
+                f"its payload has no text field {', '.join(missing)}: it wasn't written in this "
+                "tool's format (chunk_id, doc_id, text, owner_id), so it can't be searched"
+            )
         metadata = {k: v for k, v in payload.items() if k not in _CORE_FIELDS}
         return cls(
             chunk_id=payload["chunk_id"],
@@ -42,3 +52,44 @@ class Chunk:
             text=payload["text"],
             metadata=metadata,
         )
+
+
+# Where a string sits in a chunk's metadata: ("people", 0, "mail"). () means the chunk's text.
+Path = tuple[str | int, ...]
+
+
+def payload_fields(chunk: Chunk) -> Iterator[tuple[Path, str]]:
+    """Every string and whole number in the metadata, however deep (G9), as (path, text).
+
+    `derived_from` is left out: it holds chunk IDs, and redacting one would break provenance.
+    """
+
+    def walk(value: Any, path: Path) -> Iterator[tuple[Path, str]]:
+        if isinstance(value, dict):
+            for k, v in value.items():
+                yield from walk(v, (*path, k))
+        elif isinstance(value, list):
+            for i, v in enumerate(value):
+                yield from walk(v, (*path, i))
+        elif isinstance(value, str) or (isinstance(value, int) and not isinstance(value, bool)):
+            yield path, str(value)
+
+    for k, v in chunk.metadata.items():
+        if k != DERIVED_FROM:
+            yield from walk(v, (k,))
+
+
+def with_fields(chunk: Chunk, new: dict[Path, str]) -> Chunk:
+    """A copy of the chunk with these fields replaced; () is the text."""
+
+    def swap(value: Any, path: Path) -> Any:
+        if path in new:
+            return new[path]
+        if isinstance(value, dict):
+            return {k: swap(v, (*path, k)) for k, v in value.items()}
+        if isinstance(value, list):
+            return [swap(v, (*path, i)) for i, v in enumerate(value)]
+        return value
+
+    metadata = {k: swap(v, (k,)) for k, v in chunk.metadata.items()}
+    return replace(chunk, text=new.get((), chunk.text), metadata=metadata)

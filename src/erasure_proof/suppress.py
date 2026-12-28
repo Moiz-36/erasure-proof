@@ -42,10 +42,17 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Protocol
 
-from erasure_proof import erase
+from erasure_proof import erase, private
 from erasure_proof.errors import ErasureProofError
 from erasure_proof.find import Hit, hits_for, spread_by_document
-from erasure_proof.find.content import _WORD, Match, find_in_text, normalise, to_original
+from erasure_proof.find.content import (
+    _WORD,
+    Match,
+    find_in_record,
+    find_in_text,
+    normalise,
+    to_original,
+)
 from erasure_proof.find.metadata import owned_by
 from erasure_proof.profile import (
     STRENGTH,
@@ -98,13 +105,15 @@ class ProfileGate:
 # Words of one name may be separated by spaces, dots, commas or a hyphen ("M.-T. Renner").
 _NAME_GAP = re.compile(r"[\s.,-]+")
 _MAX_NAME_WORDS = 5
-_EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+EMAIL_SHAPE = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 # Any country (+44 …, 0044 …) or a national number, brackets allowed, as in content.py.
 _PHONE = re.compile(
     r"(?<![\d+])(?:(?:\+|00)\d{1,3}[ \t/().-]{0,3}(?:\(0\)[ \t/().-]{0,3})?|\(?0)"
-    r"[ \t/().-]{0,3}\d(?:[ \t/().-]{0,3}\d)*"
+    # T22: no phone number has more than 15 digits. Without a limit, a long run of digits in an
+    # upload became one candidate, tried at every length: work grew with its square.
+    r"[ \t/().-]{0,3}\d(?:[ \t/().-]{0,3}\d){0,20}"
 )
-_IBAN = re.compile(r"(?<![A-Z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]){8,32}", re.IGNORECASE)
+IBAN_SHAPE = re.compile(r"(?<![A-Z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]){8,32}", re.IGNORECASE)
 _ID = re.compile(r"(?<![\w-])[\w-]+(?![\w-])")
 
 
@@ -127,6 +136,15 @@ def tokens_for(profile: Profile, key: bytes) -> dict[str, list[str]]:
         normalised = name_words_key(v.text) if v.kind == "name" else v.key
         out.setdefault(v.kind, set()).add(token(key, v.kind, normalised))
     return {k: sorted(v) for k, v in out.items()}
+
+
+def request_tokens(profile: Profile, key: bytes) -> list[str]:
+    """The strong identifiers of one request, keyed, for the run journal (G3).
+
+    A re-run may finish an earlier run only for the same person. Another label than the
+    suppression list's tokens, so the two files can't be matched up without the key.
+    """
+    return sorted({token(key, f"request {v.kind}", v.key) for v in profile.strong_variants})
 
 
 @dataclass
@@ -203,10 +221,12 @@ def _name_candidates(text: str) -> tuple[Candidates, ...]:
 
 @lru_cache(maxsize=256)
 def _strong_candidates(text: str) -> tuple[Candidates, ...]:
-    out = [(("email", email_key(m.group()), m.start(), m.end()),) for m in _EMAIL.finditer(text)]
+    out = [
+        (("email", email_key(m.group()), m.start(), m.end()),) for m in EMAIL_SHAPE.finditer(text)
+    ]
     # A phone or IBAN pattern can over-capture ("... 4412 33 is the IBAN"), so every cut is an
     # alternative, longest first; the first that is a known token wins.
-    for pattern, kind, key_of in ((_PHONE, "phone", phone_key), (_IBAN, "iban", iban_key)):
+    for pattern, kind, key_of in ((_PHONE, "phone", phone_key), (IBAN_SHAPE, "iban", iban_key)):
         for m in pattern.finditer(text):
             raw = m.group()
             out.append(
@@ -215,7 +235,8 @@ def _strong_candidates(text: str) -> tuple[Candidates, ...]:
                     for cut in range(len(raw), 5, -1)
                     # never a prefix of a longer number: no digit right after the cut, as in
                     # content.py's (?!\d)
-                    if raw[cut - 1].isalnum() and not raw[cut : cut + 1].isdigit()
+                    if raw[cut - 1].isalnum()
+                    and not text[m.start() + cut : m.start() + cut + 1].isdigit()
                 )
             )
     out += [
@@ -241,6 +262,7 @@ class Entry:
 
 
 KEYS_ENV = "ERASURE_PROOF_SUPPRESSION_KEYS"
+MIN_KEY_BYTES = 32  # G4: what the tool generates; an empty key makes every token guessable
 # File modes mean nothing on Windows (os.stat says 0o666 for any writable file), so T5 is POSIX.
 _POSIX = os.name == "posix"
 
@@ -270,14 +292,26 @@ class SuppressionList:
         raw = os.environ.get(KEYS_ENV)
         if raw:
             pairs = (item.split(":", 1) for item in raw.split(",") if item.strip())
-            return {v.strip(): bytes.fromhex(k.strip()) for v, k in pairs}
+            return self._long_enough({v.strip(): bytes.fromhex(k.strip()) for v, k in pairs})
         if not self.key_path.exists():
             return {}
         self._check_private()
         text = self.key_path.read_text(encoding="utf-8").strip()
         if not text.startswith("{"):  # a key file from before versions: one bare hex key
-            return {"1": bytes.fromhex(text)}
-        return {v: bytes.fromhex(k) for v, k in json.loads(text).items()}
+            return self._long_enough({"1": bytes.fromhex(text)})
+        return self._long_enough({v: bytes.fromhex(k) for v, k in json.loads(text).items()})
+
+    def _long_enough(self, keys: dict[str, bytes]) -> dict[str, bytes]:
+        """G4: an empty or cut-off key file used to be read as a (zero-length) key, and the
+        list was then made with it. Anyone holding such a list can test guesses against it."""
+        for version, key in keys.items():
+            if len(key) < MIN_KEY_BYTES:
+                raise ErasureProofError(
+                    f"suppression key version {version} is {len(key)} bytes; it must be at least "
+                    f"{MIN_KEY_BYTES} bytes. Restore {self.key_path.name} (or {KEYS_ENV}) from "
+                    "your backup; if nobody is on the list yet, delete the key file instead"
+                )
+        return keys
 
     def _check_private(self) -> None:
         """Raise RuntimeError if anyone but the owner can read the key file (FINDINGS T5).
@@ -346,6 +380,8 @@ class SuppressionList:
                 return self.keys()
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 f.write(text)
+                f.flush()
+                os.fsync(f.fileno())  # G4: a power cut must not leave entries without their key
             return new
         # A rotation: written in full beside the old file, then swapped in.
         tmp = self.key_path.with_suffix(self.key_path.suffix + ".tmp")
@@ -353,6 +389,8 @@ class SuppressionList:
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)  # T5: private, like v1
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(tmp, self.key_path)
         return new
 
@@ -381,7 +419,7 @@ class SuppressionList:
         if cut is not None:  # F10: drop the cut-off line, so the new one isn't glued to it
             with self.path.open("r+b") as f:
                 f.truncate(cut)
-        with self.path.open("a", encoding="utf-8") as f:
+        with open(self.path, "a", encoding="utf-8", opener=private.opener) as f:
             f.write(json.dumps(asdict(entry), ensure_ascii=False) + "\n")
             f.flush()
             os.fsync(f.fileno())  # F10: on disk before the first delete relies on it (F3)
@@ -431,11 +469,11 @@ class SuppressionList:
         # Atomic, like the source-file redaction (F1): the whole list is written beside the old
         # one, then swapped in. A crash halfway leaves the old list, never half of one.
         tmp = self.path.with_suffix(self.path.suffix + ".tmp")
-        with tmp.open("w", encoding="utf-8", newline="") as f:
+        with open(tmp, "w", encoding="utf-8", newline="", opener=private.opener) as f:
             f.writelines(line if line.endswith("\n") else line + "\n" for _, line in kept)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, self.path)
+        private.swap_in(tmp, self.path)
         return [e for e, _ in lifted]
 
     def _read(self) -> tuple[list[tuple[str, Entry]], int | None]:
@@ -482,8 +520,15 @@ class SuppressionList:
         keys: dict[str, bytes] | None = None
         for e in self.entries():
             if e.mode == "plain":
-                out.append(ProfileGate(Profile(**e.profile)))
-                continue
+                # T19: anyone who can write this file could add one, for anyone, without the key;
+                # `rescreen --apply` would then delete that person's records. A hashed entry
+                # needs no signature: made without the key, its tokens match nobody.
+                raise ErasureProofError(
+                    f"{self.path} has a plain entry (added {e.added}). The tool doesn't write "
+                    "those, and without a key nobody can tell who did. Check it against your "
+                    "tickets, remove it with `lift-suppression`, and if it is genuine run "
+                    "`erase` for that person again"
+                )
             keys = self.keys() if keys is None else keys
             version = e.key_version or "1"
             if version not in keys:
@@ -510,6 +555,10 @@ class Screened:
     blocked: list[str] = field(default_factory=list)
     redacted: list[str] = field(default_factory=list)
     review: list[str] = field(default_factory=list)  # indexed unchanged, for a human to check
+    # Of `redacted`: those that tie name-only siblings to a person, so are to be written last.
+    anchors: list[str] = field(default_factory=list)
+    # How many records each erased person has here, in the list's order (T19).
+    per_person: list[int] = field(default_factory=list)
 
 
 def screen(chunks: Iterable[Chunk], gates: Sequence[Gate]) -> Screened:
@@ -524,15 +573,20 @@ def screen(chunks: Iterable[Chunk], gates: Sequence[Gate]) -> Screened:
     upload. Upload whole documents in one call to get the spread.
     """
     chunks = list(chunks)
+    out = Screened()
     hits_by_chunk: list[list] = [[] for _ in chunks]  # by position: an upload may repeat an ID
     for g in gates:
-        per_chunk = [hits_for(LOCATION, c, g.owner(c), g.matches(c.text)) for c in chunks]
+        per_chunk = [
+            hits_for(LOCATION, c, g.owner(c), find_in_record(c, g.matches)) for c in chunks
+        ]
         flat = [h for hs in per_chunk for h in hs]
         spread = iter(spread_by_document(flat, gender=g.gender))
+        out.per_person.append(0)
         for i, hs in enumerate(per_chunk):  # same order and length, so split it back up
-            hits_by_chunk[i] += [next(spread) for _ in hs]
+            theirs = [next(spread) for _ in hs]
+            hits_by_chunk[i] += theirs
+            out.per_person[-1] += any(h.confidence == "high" for h in theirs)
 
-    out = Screened()
     for chunk, hits in zip(chunks, hits_by_chunk, strict=True):
         if not hits:
             out.index.append(chunk)
@@ -546,14 +600,14 @@ def screen(chunks: Iterable[Chunk], gates: Sequence[Gate]) -> Screened:
             # Only the high hits: another person's name-only mention in the same chunk is
             # theirs to review, not to be redacted because someone else's email is nearby.
             high = [h for h in step.hits if h.confidence == "high"]
-            text = None if _overlap(high, step.hits) else erase.redact(chunk.text, high)
-            if text is None:  # two people's spans overlap: don't guess, keep it out
+            new = None if _overlap(high, step.hits) else erase.redact_record(chunk, high)
+            if new is None:  # two people's spans overlap: don't guess, keep it out
                 out.blocked.append(chunk.chunk_id)
             else:
-                out.index.append(
-                    Chunk(chunk.chunk_id, chunk.doc_id, chunk.owner_id, text, chunk.metadata)
-                )
+                out.index.append(new)
                 out.redacted.append(chunk.chunk_id)
+                if erase.anchors_its_document(high):
+                    out.anchors.append(chunk.chunk_id)
                 if len(high) < len(step.hits):
                     out.review.append(chunk.chunk_id)
         else:  # delete: an erased person owns it
@@ -566,11 +620,11 @@ def _overlap(high: Sequence[Hit], every: Sequence[Hit]) -> bool:
 
     A partial redaction would leave a broken piece of the other name in the index.
     """
-    spans = {h.span for h in every if h.span}
+    spans = {(h.field, h.span) for h in every if h.span}
     return any(
-        a != b and a[0] < b[1] and b[0] < a[1]
-        for a in {h.span for h in high if h.span}
-        for b in spans
+        f == g and a != b and a[0] < b[1] and b[0] < a[1]
+        for f, a in {(h.field, h.span) for h in high if h.span}
+        for g, b in spans
     )
 
 

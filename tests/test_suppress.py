@@ -88,13 +88,14 @@ def test_hashed_list_without_its_key_refuses(tmp_path):
         sl.gates()
 
 
-def test_a_plain_entry_from_an_old_list_is_still_read(tmp_path):
-    """T12: plain entries can't be written any more, but a list that has one still blocks."""
+def test_a_plain_entry_is_refused_not_obeyed(tmp_path):
+    """T19, changing T12: a list with one stops, because nobody can tell who wrote it."""
     fields = ("first_name", "last_name", "emails", "phones", "ibans", "customer_ids", "gender")
     old = {f: getattr(FRED, f) for f in fields}  # the shape `add(mode="plain")` used to write
     row = {"mode": "plain", "added": "2026-11-27", "profile": old}
     (tmp_path / "s.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
-    assert screen([OWNED], SuppressionList(tmp_path / "s.jsonl").gates()).blocked == ["t1#0"]
+    with pytest.raises(RuntimeError, match="plain entry"):
+        SuppressionList(tmp_path / "s.jsonl").gates()
 
 
 def test_add_indexes_only_what_the_gate_lets_through(embedder):

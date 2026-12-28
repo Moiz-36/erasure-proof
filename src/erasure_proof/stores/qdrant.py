@@ -7,17 +7,22 @@ import random
 import time
 import uuid
 from collections.abc import Iterator, Sequence
+from urllib.request import getproxies
 
 from qdrant_client import QdrantClient, models
 from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 
 from erasure_proof.embed import Embedder
+from erasure_proof.errors import ErasureProofError
+from erasure_proof.net import is_local
 from erasure_proof.records import Chunk
 
 # Qdrant point IDs must be UUIDs or integers. Deriving them from chunk_id with uuid5 means the
 # same chunk always gets the same point ID, so deletes and re-embeds can address it directly.
 _POINT_NAMESPACE = uuid.UUID("6f1c3f0e-8a52-4c6e-9d1b-2b7f5f0e3a41")
 _SCROLL_PAGE = 256
+# G12: Qdrant refuses a request over 32 MB by default, about 4,000 chunks in one upsert.
+UPSERT_BATCH = 256
 # FINDINGS T1: a secret, so from the environment (or the company's secret store through it),
 # never a command-line flag that ends up in shell history and `ps`.
 API_KEY_ENV = "QDRANT_API_KEY"
@@ -53,9 +58,10 @@ def _retry(call, *args, **kwargs):
 
 # Compaction lowers the vacuum thresholds to these, then puts the collection's own back (017).
 # 100 is the smallest vacuum_min_vector_number Qdrant accepts: a segment with fewer points is
-# never vacuumed. Benchmark collections are far bigger.
+# never vacuumed, so `compact` rewrites those in other ways (G18).
 COMPACT_THRESHOLD = 0.0001
 COMPACT_MIN_VECTORS = 100
+REWRITE_ALL_BELOW = 10_000  # points
 QDRANT_DEFAULTS = (0.2, 1000)  # deleted_threshold, vacuum_min_vector_number
 
 
@@ -79,6 +85,9 @@ class QdrantStore:
     def __init__(self, client: QdrantClient, collection: str = "documents") -> None:
         self.client = client
         self.collection = collection
+        # G14: points another tool created have IDs that aren't uuid5(chunk_id). Their real IDs
+        # are remembered as they are read, so erasing addresses the point that exists.
+        self._foreign: dict[str, list[int | str]] = {}
 
     @classmethod
     def connect(cls, url: str | None = None, collection: str = "documents") -> QdrantStore:
@@ -90,7 +99,12 @@ class QdrantStore:
         if url is None or url == ":memory:":
             return cls(QdrantClient(location=":memory:"), collection)
         api_key = os.environ.get(API_KEY_ENV) or None
-        return cls(QdrantClient(url=url, api_key=api_key), collection)
+        direct = {}
+        if is_local(url):
+            # T25: no proxy to localhost. The client's version check is a request of its own, with
+            # the API key in it, and can't be told to skip a proxy: so no check when there is one.
+            direct = {"trust_env": False, "check_compatibility": not getproxies()}
+        return cls(QdrantClient(url=url, api_key=api_key, **direct), collection)
 
     @property
     def location(self) -> str:
@@ -104,18 +118,108 @@ class QdrantStore:
             vectors_config=models.VectorParams(size=dim, distance=models.Distance.COSINE),
         )
 
+    def replace_all(self, chunks: Sequence[Chunk], vectors: Sequence[Sequence[float]], dim: int):
+        """Make these chunks the whole collection, without ever emptying it (G11).
+
+        The new points go in first, then whatever isn't one of them is deleted. If the upload
+        fails, the old index is still there and `index` can be run again. Only a collection
+        made for another vector size has to be created anew.
+        """
+        if not self.client.collection_exists(self.collection) or self._dim() != dim:
+            self.recreate(dim)
+        self.upsert(chunks, vectors)
+        new = {point_id(c.chunk_id) for c in chunks}
+        stale = [i for i in self._stored_ids() if str(i) not in new]
+        for i in range(0, len(stale), UPSERT_BATCH):
+            _retry(
+                self.client.delete,
+                self.collection,
+                points_selector=models.PointIdsList(points=stale[i : i + UPSERT_BATCH]),
+                wait=True,
+            )
+
+    def _dim(self) -> int | None:
+        vectors = _retry(self.client.get_collection, self.collection).config.params.vectors
+        return getattr(vectors, "size", None)  # named vectors: not a collection of ours
+
+    def _stored_ids(self) -> list[int | str]:
+        ids, offset = [], None
+        while True:
+            points, offset = _retry(
+                self.client.scroll,
+                self.collection,
+                limit=_SCROLL_PAGE,
+                offset=offset,
+                with_payload=False,
+                with_vectors=False,
+            )
+            ids += [p.id for p in points]
+            if offset is None:
+                return ids
+
+    def get_chunks(self, chunk_ids: Sequence[str]) -> dict[str, Chunk]:
+        """These chunks as they are stored now; a missing one is left out."""
+        if not chunk_ids:
+            return {}
+        points = _retry(
+            self.client.retrieve,
+            self.collection,
+            ids=self._all_ids(chunk_ids),
+            with_payload=True,
+        )
+        return {c.chunk_id: c for c in map(self._chunk, points)}
+
     def upsert(self, chunks: Sequence[Chunk], vectors: Sequence[Sequence[float]]) -> None:
         if len(chunks) != len(vectors):
             raise ValueError(f"{len(chunks)} chunks but {len(vectors)} vectors")
-        _retry(
-            self.client.upsert,
-            self.collection,
-            points=[
+        self._write(
+            [
                 models.PointStruct(id=point_id(c.chunk_id), vector=list(v), payload=c.to_payload())
                 for c, v in zip(chunks, vectors, strict=True)
-            ],
-            wait=True,
+            ]
         )
+
+    def overwrite(self, chunks: Sequence[Chunk], vectors: Sequence[Sequence[float]]) -> None:
+        """Replace records that were read from this collection, at the IDs they really have."""
+        maybe = [point_id(c.chunk_id) for c in chunks if c.chunk_id in self._foreign]
+        found = _retry(self.client.retrieve, self.collection, ids=maybe) if maybe else []
+        ours = {str(p.id) for p in found}  # a foreign point can have a twin with our ID
+        points = []
+        for c, v in zip(chunks, vectors, strict=True):
+            ids = self._foreign.get(c.chunk_id, [])
+            if not ids or point_id(c.chunk_id) in ours:
+                ids = [*ids, point_id(c.chunk_id)]
+            points += [
+                models.PointStruct(id=i, vector=list(v), payload=c.to_payload()) for i in ids
+            ]
+        self._write(points)
+
+    def _write(self, points: Sequence[models.PointStruct]) -> None:
+        for i in range(0, len(points), UPSERT_BATCH):
+            _retry(
+                self.client.upsert,
+                self.collection,
+                points=points[i : i + UPSERT_BATCH],
+                wait=True,
+            )
+
+    def _chunk(self, point) -> Chunk:
+        try:
+            chunk = Chunk.from_payload(point.payload or {})
+        except ErasureProofError as e:
+            raise ErasureProofError(f"{self.location}, point {point.id}: {e}") from None
+        if str(point.id) != point_id(chunk.chunk_id):
+            ids = self._foreign.setdefault(chunk.chunk_id, [])
+            if point.id not in ids:
+                ids.append(point.id)
+        return chunk
+
+    def foreign_ids(self, chunk_ids: Sequence[str]) -> dict[str, str]:
+        """The real point IDs of those of these chunks that this tool didn't create (G14)."""
+        return {c: ", ".join(map(str, self._foreign[c])) for c in chunk_ids if c in self._foreign}
+
+    def _all_ids(self, chunk_ids: Sequence[str]) -> list[int | str]:
+        return [i for c in chunk_ids for i in (*self._foreign.get(c, ()), point_id(c))]
 
     def search(self, vector: Sequence[float], k: int = 5) -> list[tuple[Chunk, float]]:
         response = _retry(
@@ -125,9 +229,10 @@ class QdrantStore:
             limit=k,
             with_payload=True,
         )
-        return [(Chunk.from_payload(p.payload or {}), p.score) for p in response.points]
+        return [(self._chunk(p), p.score) for p in response.points]
 
     def iter_chunks(self) -> Iterator[Chunk]:
+        self._foreign = {}
         offset = None
         while True:
             points, offset = _retry(
@@ -139,7 +244,7 @@ class QdrantStore:
                 with_vectors=False,
             )
             for p in points:
-                yield Chunk.from_payload(p.payload or {})
+                yield self._chunk(p)
             if offset is None:
                 return
 
@@ -152,14 +257,14 @@ class QdrantStore:
         _retry(
             self.client.delete,
             self.collection,
-            points_selector=models.PointIdsList(points=[point_id(c) for c in chunk_ids]),
+            points_selector=models.PointIdsList(points=self._all_ids(chunk_ids)),
             wait=True,
         )
 
     def replace_chunks(self, chunks: Sequence[Chunk], embedder: Embedder) -> None:
-        """Re-embed and overwrite. Same point IDs (uuid5 of chunk_id), so upsert replaces."""
+        """Re-embed and overwrite, at the point IDs the records already have."""
         if chunks:
-            self.upsert(chunks, embedder.embed([c.text for c in chunks]))
+            self.overwrite(chunks, embedder.embed([c.text for c in chunks]))
 
     def get_vectors(self, chunk_ids: Sequence[str]) -> dict[str, list[float]]:
         """The stored vectors of these chunks. Verify uses them as similarity probes."""
@@ -168,7 +273,7 @@ class QdrantStore:
         points = _retry(
             self.client.retrieve,
             self.collection,
-            ids=[point_id(c) for c in chunk_ids],
+            ids=self._all_ids(chunk_ids),
             with_payload=True,
             with_vectors=True,
         )
@@ -190,6 +295,11 @@ class QdrantStore:
         segment deleted (measured: `python -m benchmark physical`). This lowers the thresholds,
         waits for the optimizer to finish, and puts the collection's own settings back.
 
+        G18: Qdrant never vacuums a segment under 100 points, so a small collection, or the small
+        segment a redaction was just written to, kept the text. Those are merged into the next
+        one, and a lone one is rewritten by moving its vectors to disk and back. Then the server
+        is asked whether any segment still holds deleted points; if so, this raises.
+
         Not covered: the write-ahead log, which keeps the original insert until about
         wal_capacity_mb of later writes have rotated it out, and snapshots taken before the
         erasure. `snapshots()` lists those for the report. Returns False when there's no server.
@@ -198,6 +308,8 @@ class QdrantStore:
             return False
         before = _retry(self.client.get_collection, self.collection).config.optimizer_config
         threshold, minimum = restore_values(before)  # F5: not a killed run's lowered values
+        killed = before.deleted_threshold == COMPACT_THRESHOLD
+        segments = 0 if killed else before.default_segment_number  # 0: Qdrant decides
         _retry(
             self.client.update_collection,
             self.collection,
@@ -207,15 +319,66 @@ class QdrantStore:
         )
         try:
             self._wait_until_optimized(timeout)
+            self._rewrite_small_segments(timeout)
         finally:
             _retry(
                 self.client.update_collection,
                 self.collection,
                 optimizers_config=models.OptimizersConfigDiff(
-                    deleted_threshold=threshold, vacuum_min_vector_number=minimum
+                    deleted_threshold=threshold,
+                    vacuum_min_vector_number=minimum,
+                    default_segment_number=segments,
                 ),
             )
+        found = self._segments()
+        self.compaction_checked = found is not None
+        if left := sum(deleted for _, deleted in found or ()):
+            raise ErasureProofError(f"{left} deleted point(s) are still in the segment files")
         return True
+
+    def _segments(self) -> list[tuple[int, int]] | None:
+        """(live points, deleted points) per segment, or None if the server doesn't show them:
+        a cluster lists only its own shards, and an API key may not allow telemetry."""
+        try:
+            # Plain JSON: the client's own telemetry model rejects what this server version sends.
+            answer = self.client.http.service_api.api_client.request(
+                type_=dict, method="GET", url="/telemetry", params={"details_level": "4"}
+            )
+            collections = answer["result"]["collections"]["collections"]
+            (found,) = [c for c in collections if c["id"] == self.collection]
+            if any(s.get("remote") or not s.get("local") for s in found["shards"]):
+                return None
+            infos = [s["info"] for shard in found["shards"] for s in shard["local"]["segments"]]
+            return [(i["num_points"], i["num_deleted_vectors"]) for i in infos]
+        except Exception:  # noqa: BLE001 - whatever the reason, it couldn't be checked
+            return None
+
+    def _rewrite_small_segments(self, timeout: float) -> None:
+        def left() -> list[tuple[int, int]]:
+            found = self._segments() or []
+            return found if any(deleted for _, deleted in found) else []
+
+        if len(found := left()) > 1:
+            big = sum(points >= COMPACT_MIN_VECTORS for points, _ in found)
+            _retry(
+                self.client.update_collection,
+                self.collection,
+                optimizers_config=models.OptimizersConfigDiff(
+                    default_segment_number=min(max(big, 1), len(found) - 1)  # smallest go first
+                ),
+            )
+            self._wait_until_optimized(timeout)
+        # Rewrites every segment, so only for a collection where that costs nothing.
+        if (found := left()) and sum(points for points, _ in found) < REWRITE_ALL_BELOW:
+            vectors = _retry(self.client.get_collection, self.collection).config.params.vectors
+            on_disk = bool(getattr(vectors, "on_disk", None))
+            for value in (not on_disk, on_disk):
+                _retry(
+                    self.client.update_collection,
+                    self.collection,
+                    vectors_config={"": models.VectorParamsDiff(on_disk=value)},
+                )
+                self._wait_until_optimized(timeout)
 
     def _wait_until_optimized(self, timeout: float) -> None:
         # The optimizer starts asynchronously after the config change, so one "green" right

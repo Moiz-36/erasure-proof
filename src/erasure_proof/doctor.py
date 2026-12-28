@@ -12,13 +12,18 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import socket
 from dataclasses import dataclass
+from itertools import islice
 from pathlib import Path
 from typing import Literal
 
+from erasure_proof.errors import ErasureProofError
+from erasure_proof.net import is_local
+
 Status = Literal["ok", "warn", "fail"]
 
-QDRANT_FIX = "start it: docker run -p 6333:6333 qdrant/qdrant  (or set QDRANT_URL)"
+QDRANT_FIX = "start it: docker run -p 127.0.0.1:6333:6333 qdrant/qdrant  (or set QDRANT_URL)"
 
 
 @dataclass
@@ -42,6 +47,7 @@ def run_checks(
     checks.insert(1, qdrant_security(qdrant_url))
     checks.append(_query_log(query_log))
     checks.append(_ollama(model, ollama_url))
+    checks.append(ollama_security(ollama_url))
     checks.append(_content_key())
     checks.append(_suppression(suppression))
     checks.append(_spacy())
@@ -79,6 +85,12 @@ def _qdrant(url: str, collection: str, cache_collection: str) -> list[Check]:
         )
         config = store.client.get_collection(collection).config.optimizer_config
         out.append(compaction_settings(collection, config))
+        try:  # G14: a sample is enough to spot a collection another tool wrote
+            for _ in islice(store.iter_chunks(), 256):
+                pass
+        except ErasureProofError as e:
+            fix = "point --collection at one made by `erasure-proof index`"
+            out.append(Check(f"format of {collection!r}", "fail", str(e), fix))
 
     if store.client.collection_exists(cache_collection):
         cache = QdrantStore(store.client, cache_collection)
@@ -88,7 +100,24 @@ def _qdrant(url: str, collection: str, cache_collection: str) -> list[Check]:
     return out
 
 
-_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+def _network_address() -> str | None:
+    """This computer's address on its network, or None when it isn't on one."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(("192.0.2.1", 9))  # UDP: picks the interface, sends nothing
+        except OSError:
+            return None
+        return s.getsockname()[0]
+
+
+def _reachable(address: str | None, port: int) -> bool:
+    if address is None:
+        return False
+    try:
+        with socket.create_connection((address, port), timeout=1):
+            return True
+    except OSError:
+        return False
 
 
 def qdrant_security(url: str) -> Check:
@@ -106,7 +135,17 @@ def qdrant_security(url: str) -> Check:
     if url in (":memory:", ""):
         return Check("Qdrant security", "ok", "in memory")
     parts = urlsplit(url)
-    if (parts.hostname or "") in _LOCAL_HOSTS:
+    if is_local(url):
+        # T18: `docker run -p 6333:6333` listens on every network interface, not just this one.
+        if not os.environ.get(API_KEY_ENV) and _reachable(_network_address(), parts.port or 6333):
+            return Check(
+                "Qdrant security",
+                "warn",
+                "local, but other computers on your network can reach it too and it has no API "
+                "key: anyone there can read every document or re-insert an erased person",
+                "publish it to this computer only: docker run -p 127.0.0.1:6333:6333 "
+                f"(in docker-compose.yml too), or enable an API key and set {API_KEY_ENV}",
+            )
         return Check("Qdrant security", "ok", f"local ({parts.hostname})")
     if not os.environ.get(API_KEY_ENV):
         return Check(
@@ -152,7 +191,7 @@ def compaction_settings(collection: str, optimizer_config) -> Check:
 def _query_log(path: Path) -> Check:
     if not path.exists():
         return Check("query log", "ok", f"none yet at {path} (`ask` creates it)")
-    with path.open(encoding="utf-8") as f:
+    with path.open(encoding="utf-8", errors="replace") as f:  # G6: a damaged line still counts
         n = sum(1 for line in f if line.strip())
     return Check("query log", "ok", f"{n} questions in {path}")
 
@@ -166,6 +205,19 @@ def _ollama(model: str, url: str) -> Check:
         fix = f"ollama serve, then: ollama pull {model}"
         return Check("Ollama", "warn", f"{e} Only `ask` and `erase --answers` need it.", fix)
     return Check("Ollama", "ok", f"{model} at {url}")
+
+
+def ollama_security(url: str) -> Check:
+    """Are the documents in a prompt encrypted on their way to the model (T25)?"""
+    if is_local(url) or url.startswith("https://"):
+        return Check("Ollama security", "ok", "local" if is_local(url) else "https")
+    return Check(
+        "Ollama security",
+        "warn",
+        "not local and not https: `ask` and `erase --answers` send whole documents to it, "
+        "readable to anyone on the way",
+        "use an https:// URL (a proxy with TLS in front of Ollama), or run Ollama here",
+    )
 
 
 def _content_key() -> Check:

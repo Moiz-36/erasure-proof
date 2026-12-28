@@ -7,29 +7,57 @@ re-embedded, and name-only matches are only listed for a human.
 """
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from erasure_proof.embed import Embedder
+from erasure_proof.erase import GUARD_FLOOR
+from erasure_proof.errors import ErasureProofError
+from erasure_proof.pipeline import compaction, load_model
 from erasure_proof.stores.qdrant import QdrantStore
 from erasure_proof.suppress import Gate, Screened, screen
 
 
+@dataclass
+class Rescreened(Screened):
+    compacted: bool = True  # False: the deleted text may still be on disk
+    physical: str = ""  # what compaction did, or why it didn't
+
+
 def rescreen(
-    store: QdrantStore, embedder: Embedder, gates: Sequence[Gate], *, apply: bool
-) -> Screened:
+    store: QdrantStore,
+    embedder: Embedder,
+    gates: Sequence[Gate],
+    *,
+    apply: bool,
+    max_share: float = 0.2,
+) -> Rescreened:
     """Screen every record in `store`. With `apply`, delete and redact as the gate says.
 
     The whole collection is screened in one call, so a name-only paragraph is still tied to
     its document's header (019).
     """
-    found = screen(list(store.iter_chunks()), gates)
+    found = Rescreened(**vars(screen(list(store.iter_chunks()), gates)))
     if not apply:
         return found
+    # T19: the same net as `erase --max-share` (021), per person: after a restore many erased
+    # people are back at once, but one of them being most of the store is a bad entry.
+    total, most = len(found.index) + len(found.blocked), max(found.per_person, default=0)
+    if most > GUARD_FLOOR and most / total > max_share:
+        raise ErasureProofError(
+            f"refusing to rescreen: one entry of the suppression list matches {most} of {total} "
+            f"records in {store.location} (limit {max_share:.0%}). Nothing was changed. Check "
+            "the list; if this is right, pass --max-share 1"
+        )
+    redacted, anchors = set(found.redacted), set(found.anchors)
+    changed = [c for c in found.index if c.chunk_id in redacted]
+    changed.sort(key=lambda c: c.chunk_id in anchors)  # as in erase.apply (G1)
+    if changed:
+        load_model(embedder)  # G17: before the first delete, like erase (F2)
     if found.blocked:
         store.delete_chunks(found.blocked)
-    redacted = set(found.redacted)
-    changed = [c for c in found.index if c.chunk_id in redacted]
-    if changed:
-        store.upsert(changed, embedder.embed([c.text for c in changed]))
-    if (found.blocked or changed) and store.on_server:
-        store.compact()  # 017: a delete alone leaves the bytes in the segment
+    store.replace_chunks(changed, embedder)
+    if store.on_server:
+        # 017: a delete alone leaves the bytes in the segment. G8: also when nothing was left
+        # to delete, because an earlier run may have died or timed out before this point.
+        found.compacted, found.physical = compaction(store)
     return found

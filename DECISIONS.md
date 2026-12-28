@@ -1596,6 +1596,61 @@ owner tag that holds an erased person's email is *redacted*, not deleted, as for
 
 ---
 
+## 024 — Second failure-mode review: G1–G17, fixed test-first
+
+**Status:** Decided by the user (2026-12-28): took Claude's proposals as built.
+Tests: `tests/test_failure_modes.py` (56). The full list is in docs/FINDINGS.md, section G.
+
+| # | Choice | Built | Alternative, and why not |
+|---|---|---|---|
+| 024.1 | G1: how a re-run finds what a dead run left | Erase the vector store **last** | Keep the document IDs in the journal: those IDs can name the person |
+| 024.2 | G9: an identifier in another payload field | **Redact** it there, by the same rules as text (a name alone goes to review) | Only list it as a gap: the data stays |
+| 024.3 | G3: who may finish an `incomplete` run | Only a request with **all** of that run's strong identifiers; more may be added. The journal holds them as keyed tokens until the run is closed | Any run of the ticket: a typo would find nothing and be reported as `complete` |
+| 024.4 | G11: replacing an index | In place: upload, delete stale points, compact | A second collection and an alias: Qdrant can't give an alias the name of an existing collection, so the first switch would need a delete anyway |
+
+**024.3 adds hashes of identifiers to a file**, which 005 refuses for *reports*. The difference:
+the journal is deleted when a run closes it, never leaves the company, and its tokens are keyed
+with the suppression key under a different label than the list's. Without any key (`--no-suppress`
+and no content key) nothing is stored, and an `incomplete` run can't be finished as complete.
+
+**What 024.4 costs:** `index` used to drop the old collection's files at once. Now old text is
+only marked deleted until compaction, so `index` compacts, and says so if that fails.
+
+**Still not covered:** identifiers inside document IDs, payload field *names* and decimal numbers.
+A batch is 256 chunks whatever their size, so chunks over about 120 KB each could still
+exceed Qdrant's limit.
+
+**Checked:** the Find benchmark is unchanged on all 2,000 documents.
+
+---
+
+## 025 — Second threat model: T18–T28, and compaction that is checked (G18)
+
+**Status:** Decided by the user (2026-12-28): took Claude's proposals as built.
+Tests: `tests/test_threats.py` (48) and G18/T18 in `tests/test_failure_modes.py`.
+
+| # | Choice | Built | Alternative, and why not |
+|---|---|---|---|
+| 025.1 | T20: a record that shares the person's `doc_id` | Tagged with another owner: kept (its text is still searched). Untagged under a shared ID, or two files with one ID: **review** | Delete them all, as before: one wrong or planted ID destroys someone else's records |
+| 025.2 | T19: who can put a person on the suppression list | Plain entries **stop the run**. Hashed ones aren't signed: made without the key, their tokens match nobody | Sign every entry: old lists would need migrating, for no extra protection against deletion |
+| 025.3 | T21: identifiers as options | Still allowed, but `--person` or the prompt is recommended | Remove the options: breaks every script |
+| 025.4 | T27: personal data in a follow-up | Refused by shape (email, phone, IBAN). Names can't be recognised that way | Free text with a warning: the report can't be edited afterwards |
+| 025.5 | G18: small segments | Merge them; rewrite the whole collection only below 10,000 points. Then **ask Qdrant** if deleted points are left | Report small segments as a gap: the text of a small cache would stay on disk after every run |
+
+**025.1 means more work for a reviewer** when IDs are reused. Changes 008.
+
+**025.2 changes T12**, where an old plain entry was still honoured. The error says how to replace it.
+
+**G18 corrects 017**, which was measured on 2,000 points only and so never met a small segment.
+On a cluster, or with a key that can't read telemetry, the result can't be checked and the report
+says so.
+
+**Not covered:** someone who can write to the suppression list can still *remove* entries.
+Qdrant's Windows build can't delete old segment files at all ("Failed to remove segment" in its
+log), so the bytes on disk were not re-measured for G18; that needs Docker or Linux.
+
+---
+
 ## Open questions
 
 - [x] Does Qdrant's delete physically remove data, and when? Measured 2026-11-27: not until

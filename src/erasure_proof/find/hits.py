@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+from erasure_proof.records import Path
+
 Confidence = Literal["high", "review"]
 
 
@@ -14,8 +16,10 @@ class Hit:
 
     location     the store it was found in ("qdrant:documents")
     chunk_id     the chunk, so Erase can address it
-    source       "metadata" (owner tag), "content" (found in the text), or "derived" (the
-                 record was built from a chunk that was hit, DECISIONS.md 013)
+    source       "metadata" (owner tag), "content" (found in the text), "payload" (found in
+                 another payload field, see `field`; G9), or "derived" (the
+                 record was built from a chunk that was hit, DECISIONS.md 013), or "document"
+                 (only its doc_id ties it to the person, and others use that ID too; T20)
     kind         which identifier matched: name, email, phone, iban, customer_id, or
                  "provenance" for derived hits
     rule         which variant rule produced the match ("initial", "salutation", ...)
@@ -34,10 +38,11 @@ class Hit:
     location: str
     chunk_id: str
     doc_id: str
-    source: Literal["metadata", "content", "derived"]
+    source: Literal["metadata", "content", "payload", "derived", "document"]
     kind: str
     rule: str
     span: tuple[int, int] | None
     matched_text: str
     confidence: Confidence
     spread: bool = False
+    field: Path = ()  # the payload field the span is in; () is the chunk's text

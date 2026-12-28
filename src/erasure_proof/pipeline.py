@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from erasure_proof import erase
 from erasure_proof.embed import Embedder
 from erasure_proof.errors import ErasureProofError
-from erasure_proof.find import anchored_docs, find
+from erasure_proof.find import Hit, anchored_docs, find
 from erasure_proof.profile import Profile
 from erasure_proof.records import DERIVED_FROM
 from erasure_proof.stores.base import Store
@@ -59,7 +59,10 @@ class Run:
     # path -> why. Nobody looked at them, so the run can't be complete (attack report #7).
     unscanned: dict[str, dict[str, str]] = field(default_factory=dict)
 
-    # Set by the caller when this run finishes one that was interrupted after it had changed
+    # The real IDs of points this tool didn't create (G14), by chunk_id, for the report.
+    point_ids: dict[str, str] = field(default_factory=dict)
+
+    # Set when this run finishes one that was interrupted after it had changed
     # records (E24, 022: the user's decision). Finding nothing is then "already erased", not a
     # typo, so the run can be complete once Verify passes.
     resumes_erasure: bool = False
@@ -116,6 +119,7 @@ def erase_person(
     names: Recogniser | None = None,
     content_hash: Callable[[str], str] | None = None,
     before_change: Callable[[], None] | None = None,
+    resuming: bool = False,
 ) -> Run:
     """Erase one person. `vectors` is the store the RAG pipeline retrieves from (also in stores).
 
@@ -142,20 +146,33 @@ def erase_person(
     `before_change`: called once, just before the first record is changed (never if nothing
     is found). The CLI marks its run journal there (E24), so a re-run knows whether the run it
     resumes had erased anything.
+
+    `resuming`: this run finishes an earlier one that had already changed records. Finding
+    nothing is then "already erased", and every store is compacted, because nobody knows
+    which ones the earlier run changed (G2).
+
+    The vector store is erased last (G1). It alone holds the owner tags and the chunk IDs that
+    cached answers were built from, so a run that dies earlier can still find what is left.
     """
     t0 = time.perf_counter()
     load_model(embedder)  # F2: fail here, while nothing has been changed yet
     lossless = [s.location for s in stores if getattr(s, "lossless_delete", False)]
-    run = Run()
+    run = Run(resumes_erasure=resuming)
+    side_copies = [s for s in stores if s.location != vectors.location]
+    vectors_last = side_copies + [s for s in stores if s.location == vectors.location]
     old_vectors: dict[str, list[float]] = {}
     touched: set[str] = set()
     approved: set[tuple[str, str]] = set()
     seen: set[tuple[str, str]] = set()
+    unsure: dict[tuple[str, str], Hit] = {}  # T20: kept for a human, whatever later rounds see
     anchors: set[str] = set()  # doc_ids known to be the person's (019); no personal data
     for _ in range(max_rounds):
         hits = find(profile, stores, spread=spread, anchors=anchors if spread else ())
         anchors |= anchored_docs(hits)
-        p = erase.plan(hits, lossless, approved)
+        not_owned, shared = erase.shared_documents(hits, stores)
+        unsure |= {(h.location, h.chunk_id): h for h in shared}
+        hits += shared
+        p = erase.plan(hits, lossless, approved, not_owned)
         if reviewer is not None:
             records = {(h.location, h.chunk_id, h.doc_id) for h in p.review}
             for location, chunk_id, doc_id in sorted(records):
@@ -165,19 +182,24 @@ def erase_person(
                     run.reviewed[(location, chunk_id)] = yes
                     if yes:
                         approved.add((location, chunk_id))
-            p = erase.plan(hits, lossless, approved)
-        p = erase.extend_to_documents(p, stores)
+            p = erase.plan(hits, lossless, approved, not_owned)
+        p = erase.extend_to_documents(p, stores, not_owned)
+        for s in p.steps:
+            unsure.pop((s.location, s.chunk_id), None)
+        # Once the person's own chunk is gone, nothing ties these to them in a later round.
+        p.review += [h for h in unsure.values() if h not in p.review]
         # Keep the old vectors before they're gone: Verify probes with them. In memory only.
         acted = [s.chunk_id for s in p.steps if s.location == vectors.location]
         old_vectors |= vectors.get_vectors(acted)
         touched |= set(acted)
+        run.point_ids |= vectors.foreign_ids(acted)
         p = erase.ask_near_copies(p, vectors.location, old_vectors)
 
         hashes = _hash_before(p, stores, content_hash) if content_hash else {}
         if p.steps and before_change is not None:
             before_change()
             before_change = None  # once
-        applied = erase.apply(p, stores, embedder)
+        applied = erase.apply(p, vectors_last, embedder)
         if ask_delete is not None:
             yes = []
             for q in p.questions:
@@ -271,6 +293,27 @@ def _invalidate_late_derived(run: Run, stores: Sequence[Store]) -> None:
             run.rounds[-1].applied.deleted += [(store.location, cid) for cid in stale]
 
 
+def compaction(store) -> tuple[bool, str]:
+    """Compact one store: (did it work, what to tell the operator). Never raises."""
+    try:
+        done = store.compact()
+    except TimeoutError as e:
+        # FINDINGS F4: this happens after the erasure. Crashing here loses the report for an
+        # erasure that did happen, so it becomes a gap. The optimizer usually finishes on its
+        # own later; nobody has confirmed it, so the report doesn't claim it.
+        return False, (
+            f"compaction not confirmed: {e}. The deleted text may still be in the segment "
+            "files until it finishes; check later that the collection's status is green"
+        )
+    except Exception as e:  # noqa: BLE001 - F9: after the erasure, any failure is a gap
+        return False, f"compaction failed: {e}. The deleted text may still be in the segment files"
+    if not done:
+        return True, "nothing on disk (in-memory)"
+    if not getattr(store, "compaction_checked", True):
+        return True, "compacted, but not checked: this server doesn't show its segments"  # G18
+    return True, "compacted"
+
+
 def _compact(run: Run, stores: Sequence[Store]) -> None:
     """Rewrite the files of every store this run changed (deleted, redacted or invalidated in).
 
@@ -278,24 +321,11 @@ def _compact(run: Run, stores: Sequence[Store]) -> None:
     """
     changed = {loc for r in run.rounds for loc, _ in r.applied.deleted + r.applied.redacted}
     for store in stores:
-        if store.location not in changed or not hasattr(store, "compact"):
+        if not hasattr(store, "compact"):
             continue
-        try:
-            done = store.compact()
-        except TimeoutError as e:
-            # FINDINGS F4: this happens after the erasure. Crashing here loses the report for an
-            # erasure that did happen, so it becomes a gap. The optimizer usually finishes on its
-            # own later; nobody has confirmed it, so the report doesn't claim it.
-            run.physical[store.location] = (
-                f"compaction not confirmed: {e}. The deleted text may still be in the segment "
-                "files until it finishes; check later that the collection's status is green"
-            )
-        except Exception as e:  # noqa: BLE001 - F9: after the erasure, any failure is a gap
-            run.physical[store.location] = (
-                f"compaction failed: {e}. The deleted text may still be in the segment files"
-            )
-        else:
-            run.physical[store.location] = "compacted" if done else "nothing on disk (in-memory)"
+        if store.location not in changed and not run.resumes_erasure:
+            continue
+        _, run.physical[store.location] = compaction(store)
         try:
             run.snapshots[store.location] = store.snapshots()
         except Exception as e:  # noqa: BLE001 - F9: permissions, connection; never a crash here

@@ -44,6 +44,9 @@ TEXT_SUFFIXES = frozenset(
 
 
 class SourceFileStore:
+    # One file is one document, so two files sharing a doc_id (t1.txt, t1.csv) are a clash (T20).
+    one_record_per_document = True
+
     def __init__(self, root: Path, suffixes: Iterable[str] = TEXT_SUFFIXES) -> None:
         self.root = Path(root)
         self.suffixes = frozenset(s.lower() for s in suffixes)
@@ -64,14 +67,22 @@ class SourceFileStore:
             if path.suffix.lower() not in self.suffixes:
                 self.unscanned[rel] = "not a text format this store reads"
                 continue
-            size = path.stat().st_size
+            try:
+                size = path.stat().st_size
+            except OSError as e:
+                self.unscanned[rel] = f"could not be read: {e.strerror}"
+                continue
             if size > MAX_FILE_BYTES:
                 self.unscanned[rel] = (
                     f"larger than {MAX_FILE_BYTES // (1024 * 1024)} MB ({size} bytes): "
                     "split it, or check it by hand"
                 )
                 continue
-            text, encoding = _read(path)
+            try:
+                text, encoding = _read(path)
+            except OSError as e:  # G7: listed, so the rest is still erased
+                self.unscanned[rel] = f"could not be read: {e.strerror}"
+                continue
             self._encoding[rel] = encoding
             if path.suffix.lower() == ".eml" and _BASE64_PART.search(text):
                 # FINDINGS E14: a base64 body can't be matched or redacted in place. The
@@ -118,7 +129,13 @@ class SourceFileStore:
     def _walk(self) -> Iterator[Path]:
         """Every file and symlink under the root, sorted, without entering symlinked folders."""
         found: list[Path] = []
-        for folder, dirs, files in os.walk(self.root, followlinks=False):
+
+        def unreadable(e: OSError) -> None:
+            # G7: os.walk skips a folder it can't open without a word; nobody looked inside.
+            rel = Path(e.filename).relative_to(self.root).as_posix()
+            self.unscanned[rel] = f"folder could not be read: {e.strerror}"
+
+        for folder, dirs, files in os.walk(self.root, onerror=unreadable, followlinks=False):
             base = Path(folder)
             for d in list(dirs):
                 if (base / d).is_symlink():

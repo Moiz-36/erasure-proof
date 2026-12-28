@@ -33,6 +33,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import socket
 import tempfile
 import uuid
@@ -48,6 +49,7 @@ from erasure_proof.find.content import find_in_text
 from erasure_proof.pipeline import Run
 from erasure_proof.profile import Profile
 from erasure_proof.stores.qdrant import point_id
+from erasure_proof.suppress import EMAIL_SHAPE, IBAN_SHAPE
 from erasure_proof.verify import SIMILARITY_THRESHOLD
 from erasure_proof.verify.names import has_strong
 
@@ -88,13 +90,29 @@ def content_hasher(key: bytes) -> Callable[[str], str]:
     outsider from testing guesses against the report."""
 
     def h(text: str) -> str:
-        return hmac.new(key, text.encode("utf-8"), hashlib.sha256).hexdigest()
+        # G6: a damaged log line holds lone surrogates; plain UTF-8 refuses them.
+        return hmac.new(key, text.encode("utf-8", "surrogatepass"), hashlib.sha256).hexdigest()
 
     return h
 
 
 def canonical(obj: Any) -> str:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _writable(value: Any) -> Any:
+    """`value` with anything UTF-8 can't write as an escape: "r\\udce9sum" (G13).
+
+    Python shows a file name that isn't valid UTF-8 (a Latin-1 name on Linux) with lone
+    surrogates. Left in, the report can't be hashed, and it is made after the erasure.
+    """
+    if isinstance(value, str):
+        return value.encode("utf-8", "backslashreplace").decode("utf-8")
+    if isinstance(value, Mapping):
+        return {k: _writable(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [_writable(v) for v in value]
+    return value
 
 
 def entry_hash(prev: str, seq: int, type_: str, ts: str, data: Mapping[str, Any]) -> str:
@@ -130,7 +148,7 @@ class Report:
         seq = len(self.entries)
         prev = self.entries[-1]["hash"] if self.entries else GENESIS
         ts = ts or _now()
-        data = dict(data)
+        data = _writable(data)
         e = {"seq": seq, "type": type_, "ts": ts, "data": data, "prev": prev}
         e["hash"] = entry_hash(prev, seq, type_, ts, data)
         self.entries.append(e)
@@ -198,14 +216,18 @@ def journal_path(out_dir: Path, ticket_id: str) -> Path:
     return out_dir / f"{name}{JOURNAL_SUFFIX}"
 
 
-def begin_journal(out_dir: Path, ticket_id: str, operator: str | None = None) -> dict | None:
+def begin_journal(
+    out_dir: Path, ticket_id: str, operator: str | None = None, person: Sequence[str] = ()
+) -> dict | None:
     """Mark a run as started, just before its first change. Returns the earlier run's journal
     if one for this ticket was never closed (that run was interrupted), else None.
 
     An interrupted run is what a crash, Ctrl-C or a lost connection leaves: part erased and no
     report. The re-run finishes the job, and its report names the run it resumed, so the gap in
     the record is visible. The earliest start is kept: a journal is never overwritten.
-    Holds no personal data: ticket, start time, operator.
+    `person`: keyed tokens of the request's strong identifiers (suppress.request_tokens), so
+    only a re-run for the same person can finish this one (G3). Nothing readable: ticket, start
+    time, operator, tokens. Deleted once a run closes it.
     """
     earlier = read_journal(out_dir, ticket_id)
     if earlier is not None:
@@ -216,6 +238,7 @@ def begin_journal(out_dir: Path, ticket_id: str, operator: str | None = None) ->
         "started": datetime.now(UTC).isoformat(timespec="seconds"),
         "operator": operator or default_operator(),
         "changed": False,  # set by mark_changed before the first record changes
+        "person": list(person),
     }
     out_dir.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(JOURNAL_SUFFIX + ".tmp")
@@ -236,8 +259,21 @@ def mark_changed(out_dir: Path, ticket_id: str) -> None:
     A run that died before this changed nothing in the stores, so a re-run that finds nothing
     is still treated as a possible typo (E1). One that died after it had erased something.
     """
+    _update_journal(out_dir, ticket_id, changed=True)
+
+
+def mark_incomplete(out_dir: Path, ticket_id: str, report_id: str) -> None:
+    """Keep the journal of a run that ended `incomplete` (G3).
+
+    Its report says what to fix and to re-run the ticket. By then the records are gone, so
+    without the journal the re-run would only say "nothing found" and never be confirmable.
+    """
+    _update_journal(out_dir, ticket_id, incomplete_report=report_id)
+
+
+def _update_journal(out_dir: Path, ticket_id: str, **new: Any) -> None:
     path = journal_path(out_dir, ticket_id)
-    data = {**json.loads(path.read_text(encoding="utf-8")), "changed": True}
+    data = {**json.loads(path.read_text(encoding="utf-8")), **new}
     tmp = path.with_suffix(JOURNAL_SUFFIX + ".tmp")
     tmp.write_text(json.dumps(data), encoding="utf-8")
     os.replace(tmp, path)
@@ -295,7 +331,9 @@ def start(
     }
     if received is not None:  # E27: GDPR Art. 12(3) gives one month from receipt
         data["request_received"] = received.isoformat()
-    if resumed is not None:  # E24: this run finishes one that was interrupted, with no report
+    if resumed is not None and "incomplete_report" in resumed:  # G3: finishes a reported run
+        data["finishes_incomplete_report"] = resumed["incomplete_report"]
+    elif resumed is not None:  # E24: this run finishes one that was interrupted, with no report
         data["resumes_interrupted_run"] = dict(resumed)
     if content_key_id:
         data["content_key_id"] = content_key_id
@@ -330,14 +368,15 @@ def from_run(
     the company can confirm which file an entry was (DECISIONS.md 005.4). Without one, a
     random key per report.
     """
-    scrub = _Scrubber(profile, id_key)
+    scrub = _Scrubber(profile, id_key, run.point_ids)
     r = start(
         scrub(ticket_id, "ticket_id"),
         content_key_id=key_id(id_key) if id_key else None,
         operator=scrub(operator or default_operator(), "operator"),
         received=received,
         resumed=(
-            {"started": resumed["started"], "operator": scrub(resumed["operator"], "operator")}
+            {k: v for k, v in resumed.items() if k in ("started", "incomplete_report")}
+            | {"operator": scrub(resumed["operator"], "operator")}
             if resumed
             else None
         ),
@@ -444,7 +483,8 @@ def gaps(run: Run, has_content_key: bool) -> list[dict]:
             {
                 "kind": "review_pending",
                 "count": len(left),
-                "what": "records with a name only, left for a human; not erased",
+                "what": "records with a name only, or whose document ID others use too, left for a "
+                "human; not erased",
             }
         )
     open_q = run.open_questions
@@ -533,12 +573,40 @@ def gaps(run: Run, has_content_key: bool) -> list[dict]:
     return out
 
 
+_INTERNATIONAL = re.compile(r"\+\d(?:[\s/().-]{0,3}\d){6,}")
+_NATIONAL = re.compile(r"\(?0\d(?:[\s/().-]{0,3}\d){5,}")
+
+
+def _looks_personal(text: str) -> str | None:
+    """What kind of identifier `text` seems to hold, if any (T27). A follow-up has no profile to
+    check against, so this goes by shape. A number starting with 0 counts only when it is all
+    there is: snapshot names are full of dates and times."""
+    if EMAIL_SHAPE.search(text):
+        return "an email address"
+    if _INTERNATIONAL.search(text) or _NATIONAL.fullmatch(text.strip()):
+        return "a phone number"
+    for m in IBAN_SHAPE.finditer(text):
+        raw = m.group().replace(" ", "").upper()
+        for n in range(15, len(raw) + 1):
+            digits = "".join(str(int(ch, 36)) for ch in raw[4:n] + raw[:4])
+            if int(digits) % 97 == 1:
+                return "an IBAN"
+    return None
+
+
 def followup(
     previous: VerifiedReport, events: Iterable[Mapping[str, str]], operator: str | None = None
 ) -> Report:
     """A new report for events after `previous` was closed. Its header names the old root."""
     r = start(previous.ticket_id, previous, operator=operator)
     for e in events:
+        for value in e.values():
+            if kind := _looks_personal(value):
+                # Not repeated back: the terminal's log is no better a place for it.
+                raise ReportError(
+                    f"an event looks like it holds {kind}. Reports are permanent and hold no "
+                    "personal data: use an ID (a ticket, a snapshot name, a company)"
+                )
         r.add("event", dict(e))
     r.close({"events": len(r.entries) - 1})
     return r
@@ -621,7 +689,7 @@ def verify_report(path: Path, expected_root: str | None = None) -> VerifiedRepor
     entries = []
     # A malformed file is an invalid report, never a crash (attack report #5).
     try:
-        lines = path.read_text(encoding="utf-8").splitlines()
+        lines = path.read_text(encoding="utf-8").split("\n")  # G16: not splitlines(), as in G5
     except UnicodeDecodeError:
         return VerifiedReport(False, ["not a UTF-8 text file"])
     for i, line in enumerate(lines):
@@ -685,8 +753,11 @@ def assert_no_identifiers(entries: Sequence[dict], profile: Profile) -> None:
 class _Scrubber:
     """Replace any ID that contains one of the person's identifiers by a keyed hash."""
 
-    def __init__(self, profile: Profile, key: bytes | None) -> None:
+    def __init__(
+        self, profile: Profile, key: bytes | None, point_ids: Mapping[str, str] | None = None
+    ) -> None:
         self.profile = profile
+        self.point_ids = point_ids or {}  # G14: of points this tool didn't create
         self.key = key or os.urandom(32)  # without a key: unlinkable, still unique per run
         self.replaced = 0
 
@@ -694,7 +765,8 @@ class _Scrubber:
         if not (find_in_text(value, self.profile) or has_strong(value, self.profile)):
             return value
         self.replaced += 1
-        digest = hmac.new(self.key, f"{what}\x00{value}".encode(), hashlib.sha256).hexdigest()
+        data = f"{what}\x00{value}".encode("utf-8", "surrogatepass")
+        digest = hmac.new(self.key, data, hashlib.sha256).hexdigest()
         return f"id-hmac:{digest[:32]}"
 
     def location(self, location: str, chunk_id: str, vectors_location: str) -> dict[str, str]:
@@ -705,7 +777,7 @@ class _Scrubber:
         # could be written: for a scrubbed ID it would be a hash of the identifier (attack
         # report #2, 2026-12-08). The keyed chunk_id hash already lets the company find it.
         if location == vectors_location and scrubbed == chunk_id:
-            out["point_id"] = point_id(chunk_id)
+            out["point_id"] = self.point_ids.get(chunk_id) or point_id(chunk_id)
         return out
 
 

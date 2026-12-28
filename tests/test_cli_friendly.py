@@ -64,7 +64,7 @@ def test_qdrant_down_is_one_line_with_the_fix(monkeypatch, capsys):
         cli.main()
     assert e.value.code == 1
     err = capsys.readouterr().err
-    assert "Can't reach Qdrant" in err and "Start it: docker run -p 6333:6333" in err
+    assert "Can't reach Qdrant" in err and "Start it: docker run -p 127.0.0.1:6333:6333" in err
     assert "Traceback" not in err
 
 

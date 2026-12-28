@@ -65,8 +65,7 @@ def index(
     """
     if vectors is None:
         vectors = embedder.embed([c.text for c in chunks])
-    store.recreate(embedder.dim)
-    store.upsert(chunks, vectors)
+    store.replace_all(chunks, vectors, embedder.dim)
 
 
 def add(

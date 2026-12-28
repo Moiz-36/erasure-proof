@@ -30,6 +30,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
+from erasure_proof import private
 from erasure_proof.embed import Embedder
 from erasure_proof.errors import ErasureProofError
 from erasure_proof.records import Chunk
@@ -61,8 +62,8 @@ class QueryLogStore:
             "query": query,
         }
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with _locked(self.path), self.path.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        with _locked(self.path), open(self.path, "a", encoding="utf-8", opener=private.opener) as f:
+            f.write(_dumps(row) + "\n")
         return row["id"]
 
     def check_lock(self) -> None:
@@ -108,7 +109,7 @@ class QueryLogStore:
                 return raw
             if row is None:  # a raw line: its redacted text replaces it as it is
                 return new_text[cid]
-            return json.dumps(row | {"query": new_text[cid]}, ensure_ascii=False)
+            return _dumps(row | {"query": new_text[cid]})
 
         self._rewrite(change)
 
@@ -133,11 +134,13 @@ class QueryLogStore:
             out = self._changed(_parse(data), change)
             tmp = self.path.with_suffix(self.path.suffix + ".tmp")
             try:
-                with tmp.open("w", encoding="utf-8", errors="surrogateescape") as f:
+                with open(
+                    tmp, "w", encoding="utf-8", errors="surrogateescape", opener=private.opener
+                ) as f:
                     f.writelines(line + "\n" for line in out)
                     tail = self.path.read_bytes()[len(data) :]
                     f.writelines(line + "\n" for line in self._changed(_parse(tail), change))
-                os.replace(tmp, self.path)
+                private.swap_in(tmp, self.path)
             finally:
                 # F13: a full disk or a failed swap leaves the old log as it was; don't also
                 # leave a half-written copy of the person's queries lying next to it.
@@ -156,8 +159,10 @@ class QueryLogStore:
 
 def _parse(data: bytes) -> Iterator[tuple[str, dict | None]]:
     """Split log bytes into (raw line, row or None). A line that isn't a row stays a record."""
-    for line in data.decode("utf-8", errors="surrogateescape").splitlines():
-        raw = line.rstrip("\r\n")
+    # G5: only b"\n" ends a row. str.splitlines() also breaks on U+2028, U+2029 and U+0085,
+    # which JSON allows inside a string, so a pasted question was cut into two broken rows.
+    for line in data.split(b"\n"):
+        raw = line.decode("utf-8", errors="surrogateescape").rstrip("\r")
         if not raw.strip():
             continue
         try:
@@ -168,8 +173,21 @@ def _parse(data: bytes) -> Iterator[tuple[str, dict | None]]:
         yield raw, row if ok and isinstance(row.get("query"), str) else None
 
 
+def _dumps(row: dict) -> str:
+    """One log row. A lone surrogate that didn't come from a byte in the file ("\\ud83d" cut
+    off an emoji) can't be written as UTF-8, so that row keeps its escapes (G6)."""
+    text = json.dumps(row, ensure_ascii=False)
+    try:
+        text.encode("utf-8", errors="surrogateescape")
+    except UnicodeEncodeError:
+        return json.dumps(row)
+    return text
+
+
 def _raw_id(raw: str) -> str:
-    return "raw:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+    # G6: a damaged line can hold bytes that aren't UTF-8, read as lone surrogates.
+    data = raw.encode("utf-8", errors="surrogatepass")
+    return "raw:" + hashlib.sha256(data).hexdigest()[:16]
 
 
 @contextmanager

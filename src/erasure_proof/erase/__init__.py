@@ -26,11 +26,13 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Literal
 
 from erasure_proof.embed import Embedder
+from erasure_proof.find import anchored_docs
 from erasure_proof.find.hits import Hit
+from erasure_proof.records import Chunk, Path, payload_fields, with_fields
 from erasure_proof.stores.base import Store
 
 Action = Literal["delete", "redact", "invalidate"]
@@ -57,6 +59,9 @@ class Step:
 
 
 NEAR_COPY_THRESHOLD = 0.8  # DECISIONS.md 014.2
+GUARD_FLOOR = 10  # a small store: one person can be a big share of it, and that's fine (021)
+
+Record = tuple[str, str]  # (location, chunk_id)
 
 
 @dataclass(frozen=True)
@@ -89,15 +94,77 @@ class Applied:
     stale: list[tuple[str, str]] = field(default_factory=list)
 
 
+def shared_documents(hits: Sequence[Hit], stores: Sequence[Store]) -> tuple[set[Record], list[Hit]]:
+    """Records that share a doc_id with the person's document but may not be theirs (T20).
+
+    An owner tag on one chunk takes the whole document with it, because a source file has no tag
+    of its own. But a doc_id can be reused, by accident or on purpose, and then someone else's
+    records would go too. Returns the records that must not be deleted for their doc_id alone,
+    and a review hit for each one that nobody owns, so a human decides.
+    """
+    mine = {(h.location, h.chunk_id) for h in hits if h.source == "metadata"}
+    subject_docs = {h.doc_id for h in hits if h.source == "metadata"}
+    if not subject_docs:
+        return set(), []
+    others: set[Record] = set()
+    contested: set[str] = set()  # doc_ids another owner uses too
+    untagged: dict[Record, str] = {}
+    clashing: set[Record] = set()
+    for store in stores:
+        files: dict[str, list[Record]] = {}
+        for chunk in store.iter_chunks():
+            key = (store.location, chunk.chunk_id)
+            if chunk.doc_id not in subject_docs or key in mine:
+                continue
+            if chunk.owner_id is not None:
+                others.add(key)
+                contested.add(chunk.doc_id)
+            else:
+                untagged[key] = chunk.doc_id
+                files.setdefault(chunk.doc_id, []).append(key)
+        if getattr(store, "one_record_per_document", False):
+            clashing |= {key for keys in files.values() if len(keys) > 1 for key in keys}
+    unsure = clashing | {key for key, doc_id in untagged.items() if doc_id in contested}
+    review = [
+        Hit(
+            loc,
+            cid,
+            untagged[loc, cid],
+            "document",
+            "customer_id",
+            "shared_doc_id",
+            None,
+            "",
+            "review",
+        )
+        for loc, cid in sorted(unsure)
+    ]
+    return others | unsure, review
+
+
+def plan_all(
+    hits: Sequence[Hit],
+    stores: Sequence[Store],
+    lossless: Iterable[str] = (),
+    approved: Collection[Record] = (),
+) -> Plan:
+    """The whole plan for one request: what a run would do, and what a dry run shows."""
+    not_owned, unsure = shared_documents(hits, stores)
+    p = plan([*hits, *unsure], lossless, approved, not_owned)
+    return extend_to_documents(p, stores, not_owned)
+
+
 def plan(
     hits: Iterable[Hit],
     lossless: Iterable[str] = (),
     approved: Collection[tuple[str, str]] = (),
+    not_owned: Collection[Record] = (),
 ) -> Plan:
     """Decide one action per record.
 
     lossless  locations of lossless stores (013.1)
     approved  (location, chunk_id) of review records a human confirmed are this person
+    not_owned records that only share a doc_id with the person's document (T20)
     """
     lossless = set(lossless)
     records: dict[tuple[str, str], list[Hit]] = {}
@@ -114,7 +181,7 @@ def plan(
         high = any(h.confidence == "high" for h in hs) or (location, chunk_id) in approved
         if location in lossless and high:
             action, reason = "invalidate", "lossless store"
-        elif doc_id in subject_docs:
+        elif doc_id in subject_docs and (location, chunk_id) not in not_owned:
             # Owner tag wins over review: the customer ID is a strong identifier for the whole
             # document, including a source file whose own text only had the name.
             action, reason = "delete", "person owns the document"
@@ -129,7 +196,9 @@ def plan(
     return out
 
 
-def extend_to_documents(p: Plan, stores: Sequence[Store]) -> Plan:
+def extend_to_documents(
+    p: Plan, stores: Sequence[Store], not_owned: Collection[Record] = ()
+) -> Plan:
     """Add a delete step for every record of an owned document that has no step yet.
 
     `plan()` only sees records that were hit. A source file of an owned ticket that names the
@@ -143,7 +212,7 @@ def extend_to_documents(p: Plan, stores: Sequence[Store]) -> Plan:
     for store in stores:
         for chunk in store.iter_chunks():
             key = (store.location, chunk.chunk_id)
-            if chunk.doc_id in owned and key not in planned:
+            if chunk.doc_id in owned and key not in planned and key not in not_owned:
                 p.steps.append(Step(*key, chunk.doc_id, "delete", "person owns the document", ()))
                 p.review = [h for h in p.review if (h.location, h.chunk_id) != key]
     return p
@@ -186,6 +255,25 @@ def redact(text: str, hits: Sequence[Hit]) -> str | None:
     return text
 
 
+def redact_record(chunk: Chunk, hits: Sequence[Hit]) -> Chunk | None:
+    """`redact` for the text and every payload field that has a hit (G9). None if any changed."""
+    values: dict[Path, str] = {(): chunk.text, **dict(payload_fields(chunk))}
+    new: dict[Path, str] = {}
+    for path in {h.field for h in hits if h.span}:
+        text = (
+            redact(values[path], [h for h in hits if h.field == path]) if path in values else None
+        )
+        if text is None:
+            return None
+        new[path] = text
+    return with_fields(chunk, new)
+
+
+def anchors_its_document(hits: Iterable[Hit]) -> bool:
+    """A hit here says whose document this is; its name-only siblings depend on it (019)."""
+    return bool(anchored_docs(hits))
+
+
 def apply(p: Plan, stores: Sequence[Store], embedder: Embedder) -> Applied:
     """Carry out the plan, one store at a time: deletes first, then redactions."""
     done = Applied()
@@ -203,11 +291,15 @@ def apply(p: Plan, stores: Sequence[Store], embedder: Embedder) -> Applied:
             step = to_redact.get(chunk.chunk_id)
             if step is None:
                 continue
-            new_text = redact(chunk.text, step.hits)
-            if new_text is None:
+            new = redact_record(chunk, step.hits)
+            if new is None:
                 done.stale.append((store.location, chunk.chunk_id))
             else:
-                replaced.append(replace(chunk, text=new_text))
+                replaced.append(new)
+        # G1: a large redaction is written in batches (G12). The chunk with the email is what
+        # ties a name-only sibling to this person (019), so it is redacted last: a run that
+        # dies between batches still finds the siblings next time.
+        replaced.sort(key=lambda c: anchors_its_document(to_redact[c.chunk_id].hits))
         store.replace_chunks(replaced, embedder)
         done.redacted += [(store.location, c.chunk_id) for c in replaced]
     return done

@@ -40,7 +40,7 @@ from __future__ import annotations
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import replace
 
-from erasure_proof.find.content import Match, find_in_text
+from erasure_proof.find.content import Match, find_in_record, find_in_text
 from erasure_proof.find.hits import Confidence, Hit
 from erasure_proof.find.metadata import owned_by
 from erasure_proof.profile import Profile
@@ -163,7 +163,8 @@ def spread_by_document(
 
 def _direct_hits(location: str, chunk: Chunk, profile: Profile) -> list[Hit]:
     """Metadata and content hits for one chunk. All share one confidence (rule 009)."""
-    return hits_for(location, chunk, owned_by(chunk, profile), find_in_text(chunk.text, profile))
+    matches = find_in_record(chunk, lambda text: find_in_text(text, profile))
+    return hits_for(location, chunk, owned_by(chunk, profile), matches)
 
 
 def hits_for(location: str, chunk: Chunk, owner: str | None, matches: Sequence[Match]) -> list[Hit]:
@@ -199,12 +200,13 @@ def hits_for(location: str, chunk: Chunk, owner: str | None, matches: Sequence[M
                 location,
                 chunk.chunk_id,
                 chunk.doc_id,
-                "content",
+                "payload" if m.field else "content",
                 m.variant.kind,
                 m.variant.rule,
                 (m.start, m.end),
                 m.text,
                 confidence,
+                field=m.field,
             )
         )
     return out

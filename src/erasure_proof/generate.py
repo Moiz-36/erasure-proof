@@ -15,6 +15,7 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from erasure_proof.errors import ErasureProofError
+from erasure_proof.net import is_local
 from erasure_proof.records import Chunk
 
 DEFAULT_MODEL = "llama3.1:8b"  # DECISIONS.md 007
@@ -48,13 +49,19 @@ class OllamaGenerator:
         self.url = url.rstrip("/")
         self.timeout = timeout
 
+    def _open(self, request, timeout: float):
+        if is_local(self.url):  # T25: prompts hold people's documents; no proxy to localhost
+            direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            return direct.open(request, timeout=timeout)
+        return urllib.request.urlopen(request, timeout=timeout)
+
     def check(self) -> None:
         """Raise RuntimeError unless Ollama is reachable and has the model. Cheap: no generation.
 
         Called before anything destructive, so a missing Ollama can't fail a run halfway.
         """
         try:
-            with urllib.request.urlopen(f"{self.url}/api/tags", timeout=10) as response:
+            with self._open(f"{self.url}/api/tags", timeout=10) as response:
                 names = {m["name"] for m in json.loads(response.read()).get("models", [])}
         except urllib.error.URLError as e:
             raise ErasureProofError(f"Could not reach Ollama at {self.url} ({e.reason}).") from e
@@ -79,7 +86,7 @@ class OllamaGenerator:
             headers={"Content-Type": "application/json"},
         )
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            with self._open(request, timeout=self.timeout) as response:
                 return json.loads(response.read())["response"].strip()
         except urllib.error.URLError as e:
             raise ErasureProofError(

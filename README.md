@@ -95,6 +95,7 @@ Useful `erase` options:
 | `--names` | Verify's independent name check with spaCy (`uv sync --group ner`). 0 false alarms on the benchmark, and it caught 5 mentions Find missed (012). |
 | `--no-suppress` | Don't add the person to the suppression list. |
 | `--max-share` | Refuse `--apply` if the plan touches more than this share of any one store (the documents, the cache, the query log or a source folder; default 0.2, and more than 10 records). A blank or junk identifier would match everything (021, B2). |
+| `--person FILE` | Read the identifiers from a JSON file, or `-` for stdin: `{"last_name": "…", "emails": ["…"], "customer_ids": ["…"]}`. Options stay in your shell history, after the person is erased everywhere else. In a terminal, give no identifier at all to be asked |
 | `--yes` | Don't ask before erasing. Only a terminal is ever asked: scripts and CI never are (020). |
 | `--received YYYY-MM-DD` | When the request arrived. The report records it and the days used (GDPR Art. 12(3): one month, extendable by two more if the person is told within the first). |
 | `--operator` | Who ran it, for the report. Default: your login name @ this computer (`ERASURE_PROOF_OPERATOR`). |
@@ -124,7 +125,7 @@ The report's `status` says what you may tell the person (COMPLIANCE C1):
 |---|---|---|
 | `complete` | Verify passed, nothing left for a human | Written; send it |
 | `complete_pending_review` | Verify passed, but name-only records or near-copy questions wait for a human | Written, **and it says how many records await review**; record the decisions with `followup` |
-| `incomplete` | Verify failed, or a file couldn't be scanned | **Not written.** Fix what the report lists and re-run with the same ticket |
+| `incomplete` | Verify failed, or a file or folder couldn't be read | **Not written.** Fix what the report lists and re-run with the same ticket and identifiers; the new report says which one it finishes |
 | `nothing_found` | The identifiers matched nothing (usually a typo) | **Not written** |
 
 If the person was added to the suppression list, the confirmation also tells them so: a
@@ -222,7 +223,9 @@ The example's content hashes use a public demo key (`benchmark example-report`),
   `erase` to finish; it won't add them twice.
 - **An interrupted run is recorded.** From the first change until its report is written, a run
   keeps a journal in the report folder (`<hash of the ticket>.inprogress`: ticket, start time,
-  operator; no personal data). If the run dies, the journal stays. Re-running with the same
+  operator, and keyed tokens of the identifiers, which nobody can read without the key). If the
+  run dies or ends `incomplete`, the journal stays, and only a request with all the same
+  identifiers can finish it (you may add more). Re-running with the same
   ticket finishes the job, and its report's header says which run it resumed
   (`resumes_interrupted_run`). A leftover `.inprogress` file means a run with no report.
   If the interrupted run had already erased something and the re-run finds nothing left, the
@@ -279,6 +282,14 @@ The example's content hashes use a public demo key (`benchmark example-report`),
 - Card numbers (PCI) and health data aren't identifier kinds: the tool doesn't search for them.
 - The dataset is synthetic: Faker names, templates, and a 4B model paraphrasing the prose.
   Real documents will be messier, especially German ones.
+
+- **A shared document ID is not proof of ownership.** If another owner uses the same `doc_id`,
+  their records stay, and untagged ones go to review instead of being deleted.
+- **Don't run Qdrant's Windows build in production.** It can't remove old segment files, so
+  erased text stays on disk whatever the tool does. Use Docker or Linux.
+- **Payload fields are searched, IDs aren't.** Every string and whole number in a record's
+  payload is searched and redacted like its text. An identifier inside a document ID, a field
+  name or a decimal number isn't.
 
 ## Benchmarks
 

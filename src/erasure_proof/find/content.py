@@ -29,7 +29,8 @@ from __future__ import annotations
 import html
 import re
 import unicodedata
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, replace
 from functools import cache
 from itertools import pairwise
 
@@ -44,6 +45,7 @@ from erasure_proof.profile import (
     name_key,
     split_phone,
 )
+from erasure_proof.records import Chunk, Path, payload_fields
 
 FUZZY_MAX_EDITS = 1
 FUZZY_MIN_LEN = 5
@@ -60,6 +62,19 @@ class Match:
     start: int
     end: int
     text: str
+    field: Path = ()  # the payload field it is in (G9); () is the chunk's text
+
+
+def find_in_record(chunk: Chunk, matches: Callable[[str], Iterable[Match]]) -> list[Match]:
+    """`matches` run over the chunk's text and over every payload field (G9).
+
+    A loader often stores an author or a customer's email beside the text. That is as much the
+    person's data as the text is, and Qdrant returns it with every search.
+    """
+    out = list(matches(chunk.text))
+    for path, value in payload_fields(chunk):
+        out += [replace(m, field=path) for m in matches(value)]
+    return out
 
 
 def find_in_text(text: str, profile: Profile, fuzzy: bool = True) -> list[Match]:

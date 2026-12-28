@@ -89,6 +89,29 @@ class SemanticCache:
         )
         self._points.upsert([chunk], [query_vector])
 
+    def put_if_current(
+        self,
+        entry_id: str,
+        query: str,
+        query_vector: Sequence[float],
+        answer: str,
+        sources: Sequence[Chunk],
+        store: QdrantStore,
+    ) -> bool:
+        """Store an answer unless one of its sources changed while it was being written (G10).
+
+        A model can take half a minute. If a source is erased meanwhile, the answer still holds
+        what it said, and once the source is gone Find can't tie the entry to anyone. The check
+        comes after the write on purpose: a source erased later than the check finds the entry
+        already there, and the erasure's own last pass (E23) drops it.
+        """
+        self.put(entry_id, query, query_vector, answer, [c.chunk_id for c in sources])
+        now = store.get_chunks([c.chunk_id for c in sources])
+        if all(now.get(c.chunk_id) == c for c in sources):
+            return True
+        self.delete_chunks([entry_id])
+        return False
+
     def lookup(
         self, query_vector: Sequence[float], threshold: float = DEFAULT_THRESHOLD
     ) -> Chunk | None:
@@ -114,4 +137,4 @@ class SemanticCache:
         # The cache vector is the embedded question, so re-embed the (redacted) question only.
         if chunks:
             vectors = embedder.embed([split_entry(c.text)[0] for c in chunks])
-            self._points.upsert(chunks, vectors)
+            self._points.overwrite(chunks, vectors)

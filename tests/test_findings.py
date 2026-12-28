@@ -1081,6 +1081,7 @@ def test_T1_doctor_flags_a_remote_qdrant_that_is_open_or_unencrypted(
         monkeypatch.setenv("QDRANT_API_KEY", key)
     else:
         monkeypatch.delenv("QDRANT_API_KEY", raising=False)
+    monkeypatch.setattr(doctor, "_network_address", lambda: None)  # not this machine's Qdrant
     check = doctor.qdrant_security(url)
     assert check.status == status
     assert says in check.detail + check.fix

@@ -152,9 +152,11 @@ def probe_retrieval(
         if generator is not None:
             try:
                 answer = generator.answer(q, chunks)
-            except (RuntimeError, OSError) as e:  # F7: Ollama down or timed out mid-Verify
+            except Exception as e:  # noqa: BLE001 - F7, G15: down, timed out, cut off, garbage
                 statuses.append("error")
-                details.append(f"error: answer to question {n} not checked ({e})")
+                details.append(
+                    f"error: answer to question {n} not checked ({e or type(e).__name__})"
+                )
                 continue
             if outputs is not None:
                 lang = "de" if "über" in q else "en"

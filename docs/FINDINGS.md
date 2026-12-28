@@ -140,6 +140,56 @@ entry (CLI) → report. Everything after the first delete can fail into a partia
 
 ---
 
+## G — Second failure-mode review (2026-12-28)
+
+Found after v0.1 by running the failure-mode analysis again on the finished code. Each was
+reproduced, then fixed test-first in `tests/test_failure_modes.py` (DECISIONS 024). Tested with
+in-memory Qdrant, and the main paths against a real Qdrant 1.20.2 (Windows build, G18).
+
+| ID | Risk | Finding | Fix | Status |
+|---|---|---|---|---|
+| G1 | **Critical** | A run that died after the Qdrant delete lost the owner tags, so the re-run missed source files and cached answers and still said `complete`. | The vector store is erased last; in a batched redaction the chunk that ties a name to the person is written last | **Fixed** (`test_G1_*`) |
+| G2 | **High** | A re-run didn't compact stores only the dead run had changed. | A resumed run compacts every store | **Fixed** (`test_G2_*`) |
+| G3 | Medium | After fixing what an `incomplete` report listed, the re-run said `nothing_found` and could never be confirmed. | The journal is kept; the new report says `finishes_incomplete_report`. A re-run without all the first run's identifiers is refused | **Fixed** (`test_G3_*`) |
+| G4 | **High** | An empty or cut-off suppression key file was used as a key. | Keys under 32 bytes are refused; new keys are fsynced | **Fixed** (`test_G4_*`) |
+| G5 | **High** | U+2028, U+2029 or U+0085 in a question split its log row in two and lost its `user_id`. | Only a newline ends a row | **Fixed** (`test_G5_*`) |
+| G6 | Medium | One log line that isn't valid UTF-8 stopped every erasure. | It is a record like any other; `doctor` reads it too | **Fixed** (`test_G6_*`) |
+| G7 | **High** | A source folder that couldn't be opened was skipped without a word. | Listed as not scanned, so the run is incomplete; unreadable files too | **Fixed** (`test_G7_*`) |
+| G8 | Medium | `rescreen`: a compaction timeout after deleting was a crash, and the re-run never compacted. | Reported, exit 2; `--apply` always compacts | **Fixed** (`test_G8_*`) |
+| G9 | **Critical** | Only the text and the owner tag were searched, not other payload fields (`author`). | Every string and whole number in the payload is searched and redacted, in Find, Verify, the upload gate and `rescreen` | **Fixed** (`test_G9_*`) |
+| G10 | **High** | An answer being written during an erasure was cached after it. | `ask` re-reads the sources after caching and drops the entry if one changed | **Fixed** (`test_G10_*`) |
+| G11 | **High** | `index` emptied the live collection before uploading. | New points go in first, then stale ones are deleted, then it compacts | **Fixed** (`test_G11_*`) |
+| G12 | **High** | Everything was sent in one request; Qdrant's default limit is 32 MB (about 4,000 chunks). | Batches of 256 | **Fixed** (`test_G12_*`) |
+| G13 | **High** | A file name that isn't valid UTF-8 (Linux) crashed the output and the report, after the erasure. | Written as an escape in both | **Fixed** (`test_G13_*`) |
+| G14 | Medium | Points another tool created: deletes missed them and redaction added a second copy. | Their real point IDs are used, and named in the report. Another payload format is refused before any change; `doctor` flags it | **Fixed** (`test_G14_*`) |
+| G15 | Medium | An Ollama connection cut off mid-answer ended the run without a report. | Any generator failure is probe status `error` | **Fixed** (`test_G15_*`) |
+| G16 | Medium | U+2028 in a ticket or path made a genuine report fail `verify-report`. | Only a newline ends an entry | **Fixed** (`test_G16_*`) |
+| G17 | Low | `rescreen` deleted before loading the model. | The model is loaded first | **Fixed** (`test_G17_*`) |
+| G18 | **High** | Found on a real server: Qdrant never vacuums a segment under 100 points, so erased text stayed on disk in small collections while the report said `compacted`. | Small segments are merged or rewritten, then the server is asked whether any segment still holds deleted points | **Fixed** (`test_G18_*`) |
+
+---
+
+## T18–T28 — Second threat model (2026-12-28)
+
+Fixed test-first in `tests/test_threats.py` (T18 in `tests/test_failure_modes.py`; T28 is CI
+configuration, no test). DECISIONS 025.
+
+| ID | Risk | Finding | Fix | Status |
+|---|---|---|---|---|
+| T18 | High | Docker published Qdrant to the whole network without a key, and `doctor` said "ok". | Compose and the suggested command bind to 127.0.0.1; `doctor` tests whether the network address answers | **Fixed** |
+| T19 | High | Write access to the suppression list was enough to have `rescreen --apply` delete anyone. | Plain entries are refused; `rescreen` has `--max-share`, per erased person | **Fixed** |
+| T20 | High | Owning one chunk erased every record with that `doc_id`, other owners' included. | Another owner's record is never deleted for its `doc_id`; untagged ones under a shared ID go to review | **Fixed** |
+| T21 | High | Identifiers on the command line stay in shell history and process logs. | `--person FILE`, `--person -` (stdin), or be asked in a terminal | **Fixed** |
+| T22 | Medium | A long run of digits made the upload gate's work grow with its square. | A phone candidate is limited in length | **Fixed** |
+| T23 | High | An unfinished run could be finished for another person. | Fixed with G3 (`test_G3_*`) | **Fixed** |
+| T24 | Medium | Rewriting a 0600 log or list could make it readable by others (POSIX). | The mode is kept; new files are 0600 | **Fixed** |
+| T25 | Medium | With `HTTP_PROXY` set, traffic to a local Qdrant or Ollama, API key included, went to the proxy. | Local addresses are reached directly; `doctor` flags a remote Ollama without https | **Fixed** |
+| T26 | Medium | Terminal escape codes in a document or file name were obeyed, so an upload could draw "COMPLETE". | Control characters are shown as text | **Fixed** |
+| T27 | Medium | `followup --event` wrote whatever it was given into a permanent report. | Emails, phone numbers and IBANs are refused, by shape | **Fixed** |
+| T28 | Low | CI actions were pinned to tags, which can be moved. | Pinned to commits | **Fixed** |
+
+---
+
 ## R — Residual risks from the threat model (accepted, documented)
 
 | ID | Risk | Why it's accepted | How it's watched | Status |
