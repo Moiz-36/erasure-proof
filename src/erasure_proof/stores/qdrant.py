@@ -65,6 +65,11 @@ REWRITE_ALL_BELOW = 10_000  # points
 QDRANT_DEFAULTS = (0.2, 1000)  # deleted_threshold, vacuum_min_vector_number
 
 
+def left_lowered(optimizer_config) -> bool:
+    """An earlier run was killed mid-compaction: these are compaction's own values (F5)."""
+    return optimizer_config.deleted_threshold == COMPACT_THRESHOLD
+
+
 def restore_values(before) -> tuple[float, int]:
     """What to put back after compacting, from the optimizer config read before (F5).
 
@@ -72,7 +77,7 @@ def restore_values(before) -> tuple[float, int]:
     between lowering and restoring. Putting those back would make them permanent (every write
     to the collection triggers a vacuum), so Qdrant's defaults are restored instead.
     """
-    if before.deleted_threshold == COMPACT_THRESHOLD:
+    if left_lowered(before):
         return QDRANT_DEFAULTS
     return before.deleted_threshold, before.vacuum_min_vector_number
 
@@ -88,6 +93,7 @@ class QdrantStore:
         # G14: points another tool created have IDs that aren't uuid5(chunk_id). Their real IDs
         # are remembered as they are read, so erasing addresses the point that exists.
         self._foreign: dict[str, list[int | str]] = {}
+        self.compaction_checked = True  # False: `compact` couldn't see the segments (G18)
 
     @classmethod
     def connect(cls, url: str | None = None, collection: str = "documents") -> QdrantStore:
@@ -308,8 +314,8 @@ class QdrantStore:
             return False
         before = _retry(self.client.get_collection, self.collection).config.optimizer_config
         threshold, minimum = restore_values(before)  # F5: not a killed run's lowered values
-        killed = before.deleted_threshold == COMPACT_THRESHOLD
-        segments = 0 if killed else before.default_segment_number  # 0: Qdrant decides
+        # 0: Qdrant decides
+        segments = 0 if left_lowered(before) else before.default_segment_number
         _retry(
             self.client.update_collection,
             self.collection,
@@ -350,8 +356,8 @@ class QdrantStore:
                 return None
             infos = [s["info"] for shard in found["shards"] for s in shard["local"]["segments"]]
             return [(i["num_points"], i["num_deleted_vectors"]) for i in infos]
-        except Exception:  # noqa: BLE001 - whatever the reason, it couldn't be checked
-            return None
+        except (ResponseHandlingException, UnexpectedResponse, LookupError, TypeError, ValueError):
+            return None  # refused, unreachable, or in a shape this version doesn't know
 
     def _rewrite_small_segments(self, timeout: float) -> None:
         def left() -> list[tuple[int, int]]:

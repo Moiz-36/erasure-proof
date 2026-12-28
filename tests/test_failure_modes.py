@@ -118,7 +118,7 @@ def test_G1_a_re_run_after_a_crash_leaves_nothing(monkeypatch, embedder, world, 
 
 def test_G1_a_crash_between_batches_keeps_the_header_that_ties_the_name(monkeypatch, embedder):
     """The email in the header says which Hernandez the body means. Redact the header last."""
-    monkeypatch.setattr(qdrant_mod, "UPSERT_BATCH", 1, raising=False)
+    monkeypatch.setattr(qdrant_mod, "UPSERT_BATCH", 1)
     q = _docs(
         embedder,
         Chunk("d#0", "d", None, f"From: {EMAIL}"),
@@ -672,7 +672,7 @@ def test_G12_rescreen_redacts_the_header_that_ties_the_name_last(monkeypatch, em
 def listening(monkeypatch):
     """A real listener; 127.0.0.2 stands in for this computer's address on the network."""
     monkeypatch.delenv("QDRANT_API_KEY", raising=False)
-    monkeypatch.setattr(doctor, "_network_address", lambda: "127.0.0.2", raising=False)
+    monkeypatch.setattr(doctor, "_network_address", lambda: "127.0.0.2")
     open_sockets = []
 
     def listen(address: str) -> str:
@@ -798,4 +798,13 @@ def test_G18_segments_that_keep_deleted_points_are_not_called_compacted(compacte
 
 def test_G18_a_server_that_hides_its_segments_is_not_called_checked(compacted):
     done, text = compacted(_Segments((5000, 1), shows_segments=False))
+    assert done and "not checked" in text
+
+
+def test_G18_the_cache_does_not_claim_a_check_that_never_happened(monkeypatch):
+    monkeypatch.setattr("erasure_proof.stores.qdrant.time.sleep", lambda s: None)
+    monkeypatch.setattr(QdrantStore, "on_server", True)
+    server = _Segments((5000, 1), shows_segments=False)
+    server.collection_exists = lambda name: True
+    done, text = compaction(SemanticCache(server, "documents"))
     assert done and "not checked" in text

@@ -309,7 +309,7 @@ def compaction(store) -> tuple[bool, str]:
         return False, f"compaction failed: {e}. The deleted text may still be in the segment files"
     if not done:
         return True, "nothing on disk (in-memory)"
-    if not getattr(store, "compaction_checked", True):
+    if not store.compaction_checked:
         return True, "compacted, but not checked: this server doesn't show its segments"  # G18
     return True, "compacted"
 

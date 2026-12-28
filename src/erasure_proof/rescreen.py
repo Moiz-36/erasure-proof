@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from erasure_proof.embed import Embedder
-from erasure_proof.erase import GUARD_FLOOR
+from erasure_proof.erase import GUARD_FLOOR, MAX_SHARE
 from erasure_proof.errors import ErasureProofError
 from erasure_proof.pipeline import compaction, load_model
 from erasure_proof.stores.qdrant import QdrantStore
@@ -29,7 +29,7 @@ def rescreen(
     gates: Sequence[Gate],
     *,
     apply: bool,
-    max_share: float = 0.2,
+    max_share: float = MAX_SHARE,
 ) -> Rescreened:
     """Screen every record in `store`. With `apply`, delete and redact as the gate says.
 

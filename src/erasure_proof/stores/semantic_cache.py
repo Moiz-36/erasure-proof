@@ -61,6 +61,10 @@ class SemanticCache:
         """The cache is a Qdrant collection too: invalidated entries stay on disk until this."""
         return self.exists() and self._points.compact(timeout)
 
+    @property
+    def compaction_checked(self) -> bool:
+        return self._points.compaction_checked
+
     def snapshots(self) -> list[str]:
         return self._points.snapshots() if self.exists() else []
 

@@ -302,8 +302,8 @@ class SuppressionList:
         return self._long_enough({v: bytes.fromhex(k) for v, k in json.loads(text).items()})
 
     def _long_enough(self, keys: dict[str, bytes]) -> dict[str, bytes]:
-        """G4: an empty or cut-off key file used to be read as a (zero-length) key, and the
-        list was then made with it. Anyone holding such a list can test guesses against it."""
+        """G4: an empty or cut-off key file is refused, never used as a short key. Anyone holding
+        a list made with one could test guesses against it."""
         for version, key in keys.items():
             if len(key) < MIN_KEY_BYTES:
                 raise ErasureProofError(

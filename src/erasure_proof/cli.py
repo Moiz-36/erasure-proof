@@ -22,10 +22,12 @@ from rich.markup import escape
 
 from erasure_proof import ui
 from erasure_proof.embed import SentenceTransformerEmbedder
+from erasure_proof.erase import GUARD_FLOOR, MAX_SHARE
 from erasure_proof.find import Hit, find
 from erasure_proof.generate import DEFAULT_MODEL, DEFAULT_OLLAMA_URL, OllamaGenerator
 from erasure_proof.ingest import index as index_chunks
 from erasure_proof.ingest import load_documents, to_chunks
+from erasure_proof.pipeline import compaction
 from erasure_proof.profile import Profile
 from erasure_proof.stores.base import Store
 from erasure_proof.stores.files import SourceFileStore
@@ -182,7 +184,6 @@ def index(
     Anyone erased before stays erased: their documents are blocked, their strong identifiers
     redacted, and name-only matches indexed but listed for review (DECISIONS.md 018).
     """
-    from erasure_proof.pipeline import compaction
     from erasure_proof.suppress import SuppressionList, screen
 
     _exclusive(ctx, suppression)  # E21: an erasure mid-way must not race the screening below
@@ -201,11 +202,7 @@ def index(
             f"Suppression list ({len(gates)} erased): {len(s.blocked)} blocked, "
             f"{len(s.redacted)} redacted, {len(s.review)} for review"
         )
-        for chunk_id in s.review:
-            c.print(
-                f"  review  {ui.one_line(chunk_id)}  (a name of an erased person, no strong identifier)",
-                markup=False,
-            )
+        _print_review(c, s.review)
     store = QdrantStore.connect(qdrant_url)
     with ui.working(c, f"Embedding {len(chunks)} chunks..."):
         index_chunks(store, SentenceTransformerEmbedder(), chunks)
@@ -418,7 +415,7 @@ def erase_cmd(
             "DECISIONS.md 021.",
             rich_help_panel=ERASE,
         ),
-    ] = 0.2,
+    ] = MAX_SHARE,
     answers: Annotated[
         bool,
         typer.Option(
@@ -475,10 +472,7 @@ def erase_cmd(
     from erasure_proof.pipeline import erase_person
 
     c = ui.console()
-    if not 0 < max_share <= 1:  # FINDINGS E10; written so that nan fails too
-        raise typer.BadParameter(
-            f"must be more than 0 and at most 1, got {max_share}", param_hint="--max-share"
-        )
+    _check_share(max_share)
     ticket = (ticket or "").strip() or None  # FINDINGS E9: "   " is no ticket
     received_on = _received(received)
     profile = _profile(person, first_name, last_name, email, phone, iban, customer_id, gender)
@@ -858,7 +852,7 @@ def rescreen(
             help="Refuse if one erased person matches more than this share of the collection "
             "(and more than 10 records).",
         ),
-    ] = 0.2,
+    ] = MAX_SHARE,
     qdrant_url: QdrantUrl = LOCAL_QDRANT,
     collection: Collection = "documents",
     suppression: SuppressionPath = DEFAULT_SUPPRESSION,
@@ -873,6 +867,7 @@ def rescreen(
     from erasure_proof import rescreen as rs
     from erasure_proof.suppress import SuppressionList
 
+    _check_share(max_share)
     if apply:
         _exclusive(ctx, suppression)  # E21: same lock as index and erase
     c = ui.console()
@@ -887,11 +882,7 @@ def rescreen(
         found = rs.rescreen(
             store, SentenceTransformerEmbedder(), gates, apply=apply, max_share=max_share
         )
-    for chunk_id in found.review:
-        c.print(
-            f"  review  {ui.one_line(chunk_id)}  (a name of an erased person, no strong identifier)",
-            markup=False,
-        )
+    _print_review(c, found.review)
     from erasure_proof.report import records
 
     hit = len(found.blocked) + len(found.redacted)
@@ -1037,6 +1028,13 @@ def _person_tokens(
     return [tokens for k in keys if (tokens := request_tokens(profile, k))]
 
 
+def _check_share(max_share: float) -> None:
+    if not 0 < max_share <= 1:  # FINDINGS E10; written so that nan fails too
+        raise typer.BadParameter(
+            f"must be more than 0 and at most 1, got {max_share}", param_hint="--max-share"
+        )
+
+
 def _too_much(plan, stores: list[Store], max_share: float) -> str | None:
     """Why this plan looks like a matcher gone wrong (021), or None.
 
@@ -1044,8 +1042,6 @@ def _too_much(plan, stores: list[Store], max_share: float) -> str | None:
     never most of a company's records. Every store is held to its own size (B2): an identifier
     in most of the query log is as wrong as one in most of the documents.
     """
-    from erasure_proof.erase import GUARD_FLOOR
-
     for store in stores:
         touched = len({s.chunk_id for s in plan.steps if s.location == store.location})
         if touched <= GUARD_FLOOR:
@@ -1154,8 +1150,14 @@ def _read_person(path: Path) -> dict:
 
 
 def _profile(person, first_name, last_name, email, phone, iban, customer_id, gender) -> Profile:
-    given = {"first_name": first_name, "last_name": last_name, "emails": email, "phones": phone}
-    given |= {"ibans": iban, "customer_ids": customer_id}
+    given = {
+        "first_name": first_name,
+        "last_name": last_name,
+        "emails": email,
+        "phones": phone,
+        "ibans": iban,
+        "customer_ids": customer_id,
+    }
     who = _identifiers(person, given)
     try:
         profile = Profile(**({"gender": gender} | who if gender else who))
@@ -1193,6 +1195,14 @@ def _stores(
 
 
 ACTION_STYLE = {"delete": "red", "redact": "yellow", "invalidate": "magenta"}
+
+
+def _print_review(c, chunk_ids: list[str]) -> None:
+    for chunk_id in chunk_ids:
+        name = ui.one_line(chunk_id)
+        c.print(
+            f"  review  {name}  (a name of an erased person, no strong identifier)", markup=False
+        )
 
 
 def _print_plan(c, p) -> None:

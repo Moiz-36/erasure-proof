@@ -60,6 +60,7 @@ class Step:
 
 NEAR_COPY_THRESHOLD = 0.8  # DECISIONS.md 014.2
 GUARD_FLOOR = 10  # a small store: one person can be a big share of it, and that's fine (021)
+MAX_SHARE = 0.2  # above the floor, more than this is a matcher gone wrong (021)
 
 Record = tuple[str, str]  # (location, chunk_id)
 
@@ -157,7 +158,7 @@ def plan_all(
 def plan(
     hits: Iterable[Hit],
     lossless: Iterable[str] = (),
-    approved: Collection[tuple[str, str]] = (),
+    approved: Collection[Record] = (),
     not_owned: Collection[Record] = (),
 ) -> Plan:
     """Decide one action per record.
@@ -260,9 +261,9 @@ def redact_record(chunk: Chunk, hits: Sequence[Hit]) -> Chunk | None:
     values: dict[Path, str] = {(): chunk.text, **dict(payload_fields(chunk))}
     new: dict[Path, str] = {}
     for path in {h.field for h in hits if h.span}:
-        text = (
-            redact(values[path], [h for h in hits if h.field == path]) if path in values else None
-        )
+        if path not in values:
+            return None
+        text = redact(values[path], [h for h in hits if h.field == path])
         if text is None:
             return None
         new[path] = text

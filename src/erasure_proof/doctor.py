@@ -171,10 +171,10 @@ def compaction_settings(collection: str, optimizer_config) -> Check:
     Then the collection vacuums on almost every write, which slows the RAG app down. The next
     erasure puts Qdrant's defaults back; this says so, with the command to do it now.
     """
-    from erasure_proof.stores.qdrant import COMPACT_THRESHOLD, QDRANT_DEFAULTS
+    from erasure_proof.stores.qdrant import QDRANT_DEFAULTS, left_lowered
 
     name = f"compaction settings {collection!r}"
-    if optimizer_config.deleted_threshold != COMPACT_THRESHOLD:
+    if not left_lowered(optimizer_config):
         return Check(name, "ok", f"deleted_threshold {optimizer_config.deleted_threshold}")
     threshold, minimum = QDRANT_DEFAULTS
     return Check(

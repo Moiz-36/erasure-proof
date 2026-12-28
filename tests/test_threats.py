@@ -94,6 +94,16 @@ def test_T19_rescreen_refuses_when_one_person_is_most_of_the_store(keys, embedde
     assert q.count() == 10
 
 
+@pytest.mark.parametrize("share", ["nan", "0", "1.5"])
+def test_T19_rescreen_refuses_a_share_that_would_switch_the_guard_off(cli_store, tmp_path, share):
+    sl = SuppressionList(tmp_path / "s.jsonl")
+    sl.add(FRED)
+    args = ["rescreen", "--apply", "--max-share", share, "--suppression", str(sl.path)]
+    out = CliRunner().invoke(cli.app, args)
+    assert out.exit_code == 2 and "--max-share" in out.output
+    assert set(_texts(cli_store)) == {"t1#0", "t2#0"}
+
+
 def test_T19_many_erased_people_together_may_pass_the_share(keys, embedder, tmp_path):
     """After a restore every erased person is back; the guard is about one bad entry."""
     sl = SuppressionList(tmp_path / "s.jsonl")
