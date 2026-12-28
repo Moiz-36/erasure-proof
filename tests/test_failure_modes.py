@@ -712,11 +712,13 @@ def test_T18_a_computer_without_a_network_is_fine(monkeypatch, listening):
 
 class _Segments:
     """Qdrant's optimizer as measured on 1.20.2: vacuum skips a segment under 100 points, merging
-    takes the smallest segments first, and changing where vectors are stored rewrites them all."""
+    takes the smallest segments first, and changing where vectors or payloads are stored rewrites
+    them all."""
 
     def __init__(self, *segments, shows_segments=True):
         self.segments = [list(s) for s in segments]  # [live points, deleted points]
-        self.shows_segments, self.on_disk, self.rewrites = shows_segments, None, 0
+        self.shows_segments, self.rewrites = shows_segments, 0
+        self.on_disk, self.on_disk_payload = None, True
         self.optimizer = types.SimpleNamespace(
             deleted_threshold=0.3, vacuum_min_vector_number=500, default_segment_number=4
         )
@@ -724,14 +726,18 @@ class _Segments:
 
     def get_collection(self, name):
         vectors = types.SimpleNamespace(size=8, on_disk=self.on_disk)
-        config = types.SimpleNamespace(
-            optimizer_config=self.optimizer, params=types.SimpleNamespace(vectors=vectors)
-        )
+        params = types.SimpleNamespace(vectors=vectors, on_disk_payload=self.on_disk_payload)
+        config = types.SimpleNamespace(optimizer_config=self.optimizer, params=params)
         return types.SimpleNamespace(status="green", config=config)
 
-    def update_collection(self, name, optimizers_config=None, vectors_config=None):
-        if vectors_config:
-            self.on_disk = vectors_config[""].on_disk
+    def update_collection(
+        self, name, optimizers_config=None, vectors_config=None, collection_params=None
+    ):
+        if vectors_config or collection_params:
+            if vectors_config:
+                self.on_disk = vectors_config[""].on_disk
+            else:
+                self.on_disk_payload = collection_params.on_disk_payload
             self.segments = [[n, 0] for n, _ in self.segments]
             self.rewrites += 1
             return
@@ -780,7 +786,9 @@ def test_G18_a_small_segment_is_rewritten_too(compacted, segments):
     assert sum(d for _, d in server.segments) == 0
     kept = server.optimizer
     assert (kept.deleted_threshold, kept.vacuum_min_vector_number) == (0.3, 500)
-    assert kept.default_segment_number == 4 and not server.on_disk
+    assert kept.default_segment_number == 4 and server.on_disk_payload is True
+    # Qdrant refuses a snapshot whose vector settings differ, and "unset" can't be put back.
+    assert server.on_disk is None
 
 
 def test_G18_a_large_collection_is_not_rewritten_whole(compacted):
@@ -808,3 +816,10 @@ def test_G18_the_cache_does_not_claim_a_check_that_never_happened(monkeypatch):
     server.collection_exists = lambda name: True
     done, text = compaction(SemanticCache(server, "documents"))
     assert done and "not checked" in text
+
+
+def test_G12_a_slow_server_gets_more_than_the_clients_five_seconds(monkeypatch):
+    given = {}
+    monkeypatch.setattr(qdrant_mod, "QdrantClient", lambda **kwargs: given.update(kwargs))
+    QdrantStore.connect("http://localhost:6333")
+    assert given.get("timeout", 5) >= 30

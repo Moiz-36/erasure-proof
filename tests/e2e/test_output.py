@@ -29,6 +29,7 @@ def _plain(text: str, world: World) -> str:
     text = re.sub(r"\d+\.\ds\b", "<time>", text)
     text = re.sub(r"\(\d+ warnings", "(<n> warnings", text)
     text = re.sub(r"[ \t]{3,}|[─━]{2,}|-{4,}", "  ", text)
+    text = text.translate(str.maketrans("╭╮╰╯", "┌┐└┘"))  # rich draws other corners on Windows
     lines = [line.rstrip() for line in text.splitlines()]
     # Left out: optional parts that depend on the computer, and look-alikes with equal scores,
     # which come in any order.

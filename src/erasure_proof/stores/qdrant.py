@@ -32,6 +32,7 @@ API_KEY_ENV = "QDRANT_API_KEY"
 # Every data call is idempotent (fixed point IDs, deletes by ID or filter, scrolls by offset),
 # so a failed one is just made again: 3 tries, waits of about 0.5 s then 1 s, with jitter.
 TRIES = 3
+TIMEOUT = 30  # seconds; the client's own 5 is too short for a busy server to make a collection
 _RETRY_STATUS = {429, 502, 503, 504}
 
 
@@ -110,7 +111,7 @@ class QdrantStore:
             # T25: no proxy to localhost. The client's version check is a request of its own, with
             # the API key in it, and can't be told to skip a proxy: so no check when there is one.
             direct = {"trust_env": False, "check_compatibility": not getproxies()}
-        return cls(QdrantClient(url=url, api_key=api_key, **direct), collection)
+        return cls(QdrantClient(url=url, api_key=api_key, timeout=TIMEOUT, **direct), collection)
 
     @property
     def location(self) -> str:
@@ -303,8 +304,8 @@ class QdrantStore:
 
         G18: Qdrant never vacuums a segment under 100 points, so a small collection, or the small
         segment a redaction was just written to, kept the text. Those are merged into the next
-        one, and a lone one is rewritten by moving its vectors to disk and back. Then the server
-        is asked whether any segment still holds deleted points; if so, this raises.
+        one, and a lone one is rewritten by changing where its payloads are stored, and back.
+        Then the server is asked whether any segment still holds deleted points; if so, this raises.
 
         Not covered: the write-ahead log, which keeps the original insert until about
         wal_capacity_mb of later writes have rotated it out, and snapshots taken before the
@@ -376,15 +377,22 @@ class QdrantStore:
             self._wait_until_optimized(timeout)
         # Rewrites every segment, so only for a collection where that costs nothing.
         if (found := left()) and sum(points for points, _ in found) < REWRITE_ALL_BELOW:
-            vectors = _retry(self.client.get_collection, self.collection).config.params.vectors
-            on_disk = bool(getattr(vectors, "on_disk", None))
-            for value in (not on_disk, on_disk):
-                _retry(
-                    self.client.update_collection,
-                    self.collection,
-                    vectors_config={"": models.VectorParamsDiff(on_disk=value)},
-                )
+            # Not the vectors' on_disk: once set it can't be unset, and Qdrant refuses a snapshot
+            # whose vector settings differ from the collection's.
+            kept = _retry(self.client.get_collection, self.collection).config.params.on_disk_payload
+            try:
+                self._store_payloads(on_disk=not kept)
                 self._wait_until_optimized(timeout)
+            finally:
+                self._store_payloads(on_disk=bool(kept))
+            self._wait_until_optimized(timeout)
+
+    def _store_payloads(self, *, on_disk: bool) -> None:
+        _retry(
+            self.client.update_collection,
+            self.collection,
+            collection_params=models.CollectionParamsDiff(on_disk_payload=on_disk),
+        )
 
     def _wait_until_optimized(self, timeout: float) -> None:
         # The optimizer starts asynchronously after the config change, so one "green" right
