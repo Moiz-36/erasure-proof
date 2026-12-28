@@ -1,0 +1,11 @@
+check  result  fix
+✓  Qdrant  reachable at <qdrant>
+✓  Qdrant security  local (127.0.0.1)
+✓  collection 'documents'  122 chunks
+✓  compaction settings 'documents'  deleted_threshold 0.2
+✓  cache 'semantic_cache'  1 entries
+✓  query log  2 questions in data/runtime/query_log.jsonl
+!  content key  ERASURE_PROOF_CONTENT_KEY not set: reports will have no content hashes (a listed gap)  set ERASURE_PROOF_CONTENT_KEY to 64 hex characters, e.g. from: python -c "import secrets; print(secrets.token_hex(32))"
+✓  suppression list  empty (data/runtime/suppression.jsonl)
+
+Ready (<n> warnings: optional parts).

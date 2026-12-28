@@ -29,3 +29,52 @@ jobs:
           uv run ruff format --check .
       - name: Test
         run: uv run pytest -q
+
+  # The real command against a real Qdrant: whole requests, crashes, bytes on disk, restores,
+  # two processes at once, terminals and files (J1-J9), and the wording people read.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["J3", "J5 or J6 or J7", "not (J3 or J5 or J6 or J7)"]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: "0.10.10"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Get Qdrant
+        run: |
+          curl -sSfL -o qdrant.tar.gz https://github.com/qdrant/qdrant/releases/download/v1.20.2/qdrant-x86_64-unknown-linux-musl.tar.gz
+          echo "7c3e956b97830a9faa6391540330380c2fa4aa2f92df99bd8d1880a703b922af  qdrant.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/qdrant" && tar -xzf qdrant.tar.gz -C "$RUNNER_TEMP/qdrant"
+      - name: End-to-end tests
+        run: E2E_QDRANT="$RUNNER_TEMP/qdrant/qdrant" uv run pytest -q tests/e2e -k "${{ matrix.part }}" --durations=5
+
+  # What behaves differently on Windows: locks between processes, and files.
+  e2e-windows:
+    if: github.event_name == 'push'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: "0.10.10"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Get Qdrant
+        run: |
+          curl -sSfL -o qdrant.zip https://github.com/qdrant/qdrant/releases/download/v1.20.2/qdrant-x86_64-pc-windows-msvc.zip
+          echo "7a5290b9ef1b204b250a1626ddafec580647ba3cc62ba1630b3a8efdc2718b32  qdrant.zip" | sha256sum -c -
+          mkdir qdrant && unzip -q qdrant.zip -d qdrant
+      - name: End-to-end tests
+        run: E2E_QDRANT="$(cygpath -m "$PWD/qdrant/qdrant.exe")" uv run pytest -q tests/e2e -k "J7 or J9" --durations=5

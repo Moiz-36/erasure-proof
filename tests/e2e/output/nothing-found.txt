@@ -1,0 +1,5 @@
+Usage: launcher.py erase [OPTIONS]
+Try 'launcher.py erase --help' for help.
+┌─ Error   ┐
+│ Invalid value for --email/--phone/--iban/--customer-id: nothing found for these identifiers. No record matches these identifiers: check them for typos against the request. Pass --yes to write a 'nothing found' report anyway.  │
+└  ┘

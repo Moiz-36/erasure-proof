@@ -1,0 +1,36 @@
+name: Nightly
+
+# J10: the real embedding model and a real, small language model. Too slow for every push.
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      ollama:
+        image: ollama/ollama:0.40.26
+        ports: ["127.0.0.1:11434:11434"]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: "0.10.10"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Get Qdrant
+        run: |
+          curl -sSfL -o qdrant.tar.gz https://github.com/qdrant/qdrant/releases/download/v1.20.2/qdrant-x86_64-unknown-linux-musl.tar.gz
+          echo "7c3e956b97830a9faa6391540330380c2fa4aa2f92df99bd8d1880a703b922af  qdrant.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/qdrant" && tar -xzf qdrant.tar.gz -C "$RUNNER_TEMP/qdrant"
+      - name: Get the language model
+        run: curl -sSf http://localhost:11434/api/pull -d '{"model":"llama3.2:1b","stream":false}'
+      - name: Real models
+        run: E2E_MODELS=llama3.2:1b E2E_QDRANT="$RUNNER_TEMP/qdrant/qdrant" uv run pytest -q tests/e2e/test_models.py

@@ -305,6 +305,17 @@ uv run python -m benchmark example-report  # regenerate docs/example-report.json
 uv run pytest
 ```
 
+The end-to-end tests run the real command against a real Qdrant: a whole request, a run killed
+at each step and started again, a search of Qdrant's files for the erased text, a restored
+snapshot, two commands at once, answers typed at a terminal, and the exact wording people read.
+A nightly job repeats a request with the real embedding model and a language model. They need a
+[Qdrant program](https://github.com/qdrant/qdrant/releases/tag/v1.20.2) and start their own
+server in a temporary folder. CI runs them on every push; without the program they are skipped.
+
+```bash
+E2E_QDRANT=/path/to/qdrant uv run pytest tests/e2e      # about 10 minutes
+```
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE).

@@ -1,0 +1,21 @@
+Added to the suppression list (data/runtime/suppression.jsonl): re-uploads are screened.
+
+== Round 1
+action  records  store
+delete  1  qdrant:documents
+review  0  (left for a human)
+  verify identifiers  PASS  (4 checked)
+  verify similarity  WARN  (1 checked)
+  verify retrieval  PASS  (1 checked)
+
+NOT SCANNED (1) in files:<folder>/sources: check by hand
+  scan.pdf  (not a text format this store reads)
+
+INCOMPLETE: needs a human after 1 round(s), <time>
+  disk  qdrant:documents: compacted
+  The write-ahead log keeps the original writes until later writes rotate it out (wal_capacity_mb, 32 MB by default).
+
+Deletion report: data/runtime/reports/<id>.jsonl
+Root hash: <hash>
+Don't send a confirmation: the run is incomplete. Fix what the report lists and re-run with --ticket T-3.
+  No content hashes: set ERASURE_PROOF_CONTENT_KEY (listed as a gap).

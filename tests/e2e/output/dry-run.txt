@@ -1,0 +1,10 @@
+action  records  store
+invalidate  1  cache:semantic_cache
+delete  1  files:<folder>/sources
+redact  1  files:<folder>/sources
+delete  1  qdrant:documents
+redact  1  qdrant:documents
+redact  1  querylog:data/runtime/query_log.jsonl
+review  0  (left for a human)
+
+Dry run: nothing changed. Pass --apply to erase.

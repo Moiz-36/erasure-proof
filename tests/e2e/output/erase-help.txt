@@ -1,0 +1,51 @@
+Usage: launcher.py erase [OPTIONS]
+
+ Erase one person: Find, then delete or redact, then Verify (DECISIONS.md 014, 015).
+
+ A dry run by default: it prints what would be deleted, redacted or invalidated, per store.
+ Pass --apply to do it. Review hits (a name with no strong identifier) are never touched.
+
+┌─ Options   ┐
+│ --help  <bool>  Show this message and exit.  │
+└  ┘
+┌─ Person (at least one strong identifier, or first + last name)   ┐
+│ --first-name  <str>  Needs --last-name.  │
+│ --last-name  <str>  │
+│ --email  <list[str]>  Repeat for several.  │
+│ --phone  <list[str]>  Repeat for several.  │
+│ --iban  <list[str]>  Repeat for several.  │
+│ --customer-id  <list[str]>  Repeat for several.  │
+│ --gender  <str>  'f' or 'm', from the CRM. Keeps other-gender salutations in review.  │
+│ --person  <path>  The identifiers as JSON, from a file or - for stdin, so they don't end up in your shell history: {"last_name": "…", "emails": ["…"], "customer_ids": ["…"]}. In a terminal, give no identifier at all to be asked for them.  │
+└  ┘
+┌─ Erase   ┐
+│ --apply  <bool>  Actually erase. Without it, only the plan is shown.  │
+│ --yes  -y  <bool>  Don't ask before erasing. Only a terminal is ever asked (DECISIONS.md 020).  │
+│ --max-share  <float>  Refuse --apply if the plan touches more than this share of the vector store (and more than 10 records): a blank or junk identifier matches everything. DECISIONS.md 021. [default: 0.2]  │
+│ --suppress  --no-suppress  <bool>  Add the person to the suppression list after erasing. [default: suppress]  │
+└  ┘
+┌─ Report   ┐
+│ --ticket  <str>  The company's request ticket ID. Required with --apply (asked for in a terminal). See 005.  │
+│ --received  <str>  When the request arrived, YYYY-MM-DD. The report records it and the days used (GDPR allows one month). See E27.  │
+│ --operator  <str>  Who runs this, for the report (T2). Default: your login name @ this computer. [env var: ERASURE_PROOF_OPERATOR]  │
+│ --report-dir  <path>  Where deletion reports are written. [default: data/runtime/reports]  │
+└  ┘
+│ --model  <str>  [env var: OLLAMA_MODEL] [default: llama3.1:8b]  │
+│ --ollama-url  <str>  [env var: OLLAMA_URL] [default: http://localhost:11434]  │
+└  ┘
+┌─ Where data lives   ┐
+│ --qdrant-url  <str>  Qdrant server URL, or ':memory:'. [env var: QDRANT_URL] [default: http://localhost:6333]  │
+│ --collection  <str>  Qdrant collection with the chunks. [default: documents]  │
+│ --cache-collection  <str>  Qdrant collection used as semantic cache. [default: semantic_cache]  │
+│ --query-log  <path>  JSONL file where `ask` logs every question. [default: data/runtime/query_log.jsonl]  │
+│ --sources  <path>  Folder with the source documents (*.txt).  │
+│ --suppression  <path>  Suppression list of erased people (DECISIONS.md 018). Its key file sits beside it. [default: data/runtime/suppression.jsonl]  │
+└  ┘
+
+ Examples:
+
+ erasure-proof erase --first-name Fred --last-name Hernandez --email fred.hernandez@example.net  (dry run: shows the plan)
+
+ erasure-proof erase ... --apply --ticket DSR-2026-0042  (asks before erasing)
+
+ erasure-proof erase ... --apply --ticket DSR-2026-0042 --yes  (scripts: no question)

@@ -1,0 +1,24 @@
+Added to the suppression list (data/runtime/suppression.jsonl): re-uploads are screened.
+
+== Round 1
+action  records  store
+invalidate  1  cache:semantic_cache
+delete  1  files:<folder>/sources
+redact  1  files:<folder>/sources
+delete  1  qdrant:documents
+redact  1  qdrant:documents
+redact  1  querylog:data/runtime/query_log.jsonl
+review  0  (left for a human)
+  verify identifiers  PASS  (4 checked)
+  verify similarity  PASS  (2 checked)
+  verify retrieval  PASS  (2 checked)
+
+COMPLETE after 1 round(s), <time>
+  disk  qdrant:documents: compacted
+  disk  cache:semantic_cache: compacted
+  The write-ahead log keeps the original writes until later writes rotate it out (wal_capacity_mb, 32 MB by default).
+
+Deletion report: data/runtime/reports/<id>.jsonl
+Root hash: <hash>
+Send the root hash with the erasure confirmation, to the person and the DPO (text in <id>.confirmation.txt). The report is now closed.
+  No content hashes: set ERASURE_PROOF_CONTENT_KEY (listed as a gap).

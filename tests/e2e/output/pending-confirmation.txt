@@ -1,0 +1,8 @@
+Erasure report <id> for request T-2
+Root hash: <hash>
+
+Keep this. It identifies the original deletion report: if the report is ever questioned, this hash shows which version is genuine.
+
+So that your data does not come back in later uploads, we keep a one-way coded token of the identifiers you gave us on a suppression list. It can't be read back into your details. If you want it removed (for example, if you become a customer again), contact us and quote the request number above.
+
+1 record that may mention you still await review by a person. You will receive a follow-up report with its own root hash once they are decided.

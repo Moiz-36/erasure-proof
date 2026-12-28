@@ -1,0 +1,22 @@
+Usage: launcher.py [OPTIONS] COMMAND [ARGS]...
+
+ Erase a person from a RAG system and prove it.
+
+ New here? Run `erasure-proof doctor`.
+
+┌─ Options   ┐
+│ --install-completion  <bool>  Install completion for the current shell.  │
+│ --show-completion  <bool>  Show completion for the current shell, to copy it or customize the installation.  │
+│ --help  <bool>  Show this message and exit.  │
+└  ┘
+┌─ Commands   ┐
+│ index  Embed the dataset and load it into Qdrant, screened against the suppression list.  │
+│ ask  Answer a question the way the RAG pipeline would, and show the chunks it used.  │
+│ find  Find every trace of one person in the vector store, cache, query log and source files.  │
+│ erase  Erase one person: Find, then delete or redact, then Verify (DECISIONS.md 014, 015).  │
+│ verify-report  Check a deletion report's hash chain, and with --root that it is the original.  │
+│ followup  Record events after a report was closed (a backup expired) in a new follow-up report.  │
+│ rotate-suppression-key  Start a new suppression key version. Old versions stay: their entries can't be re-hashed.  │
+│ rescreen  Screen a whole collection against the suppression list, e.g. after restoring a snapshot.  │
+│ lift-suppression  Lift an erased person's suppression, so their new documents are indexed again (E16).  │
+└  ┘
