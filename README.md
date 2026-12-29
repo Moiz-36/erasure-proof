@@ -11,13 +11,14 @@ what is theirs, redacts what only mentions them, attacks the result to check it,
 tamper-evident report. Qdrant is the first supported database. Every design choice, with its
 numbers and the alternatives, is in [DECISIONS.md](DECISIONS.md).
 
-![Find, erase and verify one person, then check the deletion report against its root hash](docs/demo.gif)
+![Ask about Fred, erase him, ask again, then check the deletion report against its root hash](docs/demo.gif)
 
-Real output on the synthetic dataset, with only the waiting cut. The WARN lines are hits
-Verify hands to a human instead of erasing them, such as name-only mentions (009). So the run
-ends **complete, pending review**: the 7 records waiting for a person are stated in the
-confirmation, not hidden (COMPLIANCE C1).
-Re-record it with `uv run --group demo python docs/demo/make_demo.py`.
+Real output for an invented company, with only the waiting cut. Fred's phone is found although a
+colleague wrote it in words, and his IBAN although it has slashes. `_fred.hernandez@…` could be
+him or somebody else, so the tool asks before anything is erased (026). Afterwards the same
+question shows none of his details, and the other customers' records are untouched.
+Re-record it with `uv run --group demo python docs/demo/make_demo.py` (it needs a Qdrant binary,
+in `DEMO_QDRANT`).
 
 ## Results (2,000 synthetic documents, 50 erasure requests, every store)
 
