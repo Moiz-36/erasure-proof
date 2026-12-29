@@ -1,4 +1,4 @@
-"""Fixes for docs/COMPLIANCE.md, test-first. Each test names the finding it proves fixed."""
+"""The compliance fixes of decision 023, test-first. Each test names the finding it proves fixed."""
 
 from pathlib import Path
 

@@ -1,4 +1,4 @@
-"""Re-apply the suppression list to a whole collection (COMPLIANCE C2).
+"""Re-apply the suppression list to a whole collection (023 C2).
 
 The gate (018) screens uploads through `index`. A snapshot restored after an erasure bypasses
 it and brings the erased people back. `rescreen` runs the same gate over every record already

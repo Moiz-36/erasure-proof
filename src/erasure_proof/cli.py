@@ -772,7 +772,7 @@ def erase_cmd(
         c.print(f"Request received {received_on}: {report.days_used(received_on)} days used.")
     state = r.entries[-1]["data"]["status"]
     if state not in report.CONFIRMABLE:
-        # COMPLIANCE C1: an unfinished erasure must never be confirmed to the person.
+        # 023 C1: an unfinished erasure must never be confirmed to the person.
         c.print(
             f"[bold red]Don't send a confirmation[/]: the run is {state.replace('_', ' ')}. "
             f"Fix what the report lists and re-run with --ticket {escape(ticket)}."
@@ -900,7 +900,7 @@ def rescreen(
 ) -> None:
     """Screen a whole collection against the suppression list, e.g. after restoring a snapshot.
 
-    A restored snapshot skips the upload gate and brings erased people back (COMPLIANCE C2).
+    A restored snapshot skips the upload gate and brings erased people back (023 C2).
     This applies the gate to every record already there: blocked records are deleted, strong
     identifiers redacted, name-only matches listed for a human. Cached answers built from those
     records are dropped. Record it in the erasure's

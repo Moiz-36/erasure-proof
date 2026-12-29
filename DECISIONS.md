@@ -1561,7 +1561,7 @@ All test-first in `tests/test_findings.py`; 267 tests pass.
 
 ---
 
-## 023 — Compliance review fixes (docs/COMPLIANCE.md)
+## 023 — Compliance review fixes
 
 **Status:** Decided by the user (2026-12-10): took Claude's recommendation on C1, C2 and C3.
 Built test-first in `tests/test_compliance.py` (13 tests); 356 tests pass.

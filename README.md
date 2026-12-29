@@ -120,7 +120,7 @@ whole report is scanned; a report that would contain an identifier is refused.
 `operator` is an employee's login. So inside the company the report is *pseudonymous*
 personal data (GDPR Recital 26), not anonymous: keep it under access control like the ticket.
 
-The report's `status` says what you may tell the person (COMPLIANCE C1):
+The report's `status` says what you may tell the person (023):
 
 | Status | Meaning | Confirmation |
 |---|---|---|
@@ -204,7 +204,7 @@ The example's content hashes use a public demo key (`benchmark example-report`),
   upload gate and brings every erased person in it back. `rescreen` applies the suppression
   list to the whole collection (a dry run first, then `--apply`) and drops the cached answers
   built from what it removes. You record it in the
-  erasure's report with `followup --event snapshot_restored=<name>` (COMPLIANCE C2).
+  erasure's report with `followup --event snapshot_restored=<name>` (023).
 - **The suppression list is pseudonymous personal data.** It exists only so the erasure is
   honoured when the person's data is uploaded again, and holds the minimum for that: keyed
   HMAC tokens of their identifiers and an optional f/m. Keep its key in your secret store
@@ -244,15 +244,15 @@ The example's content hashes use a public demo key (`benchmark example-report`),
   redacts the files themselves. Invoices, contracts and other records a law says you must keep
   (GDPR Art. 17(3)(b); in Germany, for example, HGB §257 and AO §147) must not be altered.
   Erase them from the RAG and keep the original where it is. Exempting such records inside
-  the tool is planned for v0.2 (COMPLIANCE C3).
+  the tool is planned for v0.2 (023).
 - **How long to keep what the tool writes** (GDPR Art. 5(1)(e)). Reports and confirmations:
   as long as you may have to prove the erasure, typically your limitation period for claims.
   Suppression entries: until lifted, reviewed every few years. A leftover `.inprogress`
-  journal: until that run is finished or explained, then delete it (COMPLIANCE C6).
+  journal: until that run is finished or explained, then delete it (023).
 - **Tell the recipients.** GDPR Art. 19 says to tell everyone you passed the data to. Record
-  each with `followup --event recipient_notified=<organisation>` (COMPLIANCE C8).
+  each with `followup --event recipient_notified=<organisation>` (023).
 - **The operator is personal data too.** Each report holds the operator's login. Tell your
-  staff, or pass a role with `--operator` (COMPLIANCE C9).
+  staff, or pass a role with `--operator` (023).
 - **Upload whole documents in one call.** The gate links a name to the email in the same
   document only within one upload (019).
 - **The tool holds no keys and phones home to nobody.** Embeddings and answers run locally.

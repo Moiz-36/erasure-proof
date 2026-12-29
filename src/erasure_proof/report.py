@@ -346,7 +346,7 @@ def start(
         data["resumes_interrupted_run"] = dict(resumed)
     if content_key_id:
         data["content_key_id"] = content_key_id
-    if suppressed is not None:  # COMPLIANCE C5: the person is told a token of them is kept
+    if suppressed is not None:  # 023 C5: the person is told a token of them is kept
         data["suppressed"] = suppressed
     if previous is not None:
         data["previous_report_id"] = previous.report_id
@@ -470,11 +470,11 @@ _THRESHOLDS = {"similarity": SIMILARITY_THRESHOLD}
 
 
 PENDING_REVIEW = "complete_pending_review"
-CONFIRMABLE = ("complete", PENDING_REVIEW)  # COMPLIANCE C1: only these get a confirmation
+CONFIRMABLE = ("complete", PENDING_REVIEW)  # 023 C1: only these get a confirmation
 
 
 def status(run: Run) -> str:
-    """What the confirmation may say (FINDINGS E1, COMPLIANCE C1): 'complete',
+    """What the confirmation may say (FINDINGS E1, 023 C1): 'complete',
     'complete_pending_review' (Verify passed, but records still wait for a human),
     'incomplete' or 'nothing_found'."""
     if run.nothing_found:
@@ -650,7 +650,7 @@ def lifted(ticket_id: str, entries: Sequence[Any], operator: str | None = None) 
 
 
 def awaiting_review(r: Report) -> int:
-    """How many records of a closed erasure report still wait for a human (COMPLIANCE C1)."""
+    """How many records of a closed erasure report still wait for a human (023 C1)."""
     kinds = ("review_pending", "near_copy_open")
     return sum(
         e["data"].get("count", 0)
@@ -661,7 +661,7 @@ def awaiting_review(r: Report) -> int:
 
 def confirmation(r: Report) -> str:
     """The text to send with the erasure confirmation, to the person and the DPO.
-    Only for a confirmable status (COMPLIANCE C1); pending reviews are stated, not hidden."""
+    Only for a confirmable status (023 C1); pending reviews are stated, not hidden."""
     text = (
         f"Erasure report {r.report_id} for request {r.entries[0]['data']['ticket_id']}\n"
         f"Root hash: {r.root}\n\n"
