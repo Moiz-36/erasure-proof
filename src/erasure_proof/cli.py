@@ -28,7 +28,7 @@ from erasure_proof.generate import DEFAULT_MODEL, DEFAULT_OLLAMA_URL, OllamaGene
 from erasure_proof.ingest import index as index_chunks
 from erasure_proof.ingest import load_documents, to_chunks
 from erasure_proof.pipeline import compaction
-from erasure_proof.profile import Profile
+from erasure_proof.profile import SIMILAR, Profile
 from erasure_proof.stores.base import Store
 from erasure_proof.stores.files import SourceFileStore
 from erasure_proof.stores.qdrant import QdrantStore
@@ -44,7 +44,13 @@ app = typer.Typer(
     # FINDINGS T17: Typer's default, pinned. Locals in a traceback would print the person's
     # identifiers and the content key into the terminal or a CI log.
     pretty_exceptions_show_locals=False,
-    help="Erase a person from a RAG system and prove it.\n\nNew here? Run `erasure-proof doctor`.",
+    help=(
+        "Erase a person from a RAG system and prove it.\n\nNew here? Run `erasure-proof doctor`.\n\n"
+        "Good to know: DE67 3562, DE67-3562, DE67.3562, DE67,3562, DE67/3562 and "
+        "DE67_3562 are the same IBAN here. "
+        "0151 221, 0151-221, 0151.221, 0151,221, 0151/221 and 0151_221 are the same phone. "
+        "Numbers in words count too: null eins fünf eins, zero one five one."
+    ),
 )
 
 # ---- shared options, grouped into --help panels ---------------------------------------------
@@ -65,8 +71,14 @@ LastName = Annotated[str | None, typer.Option(rich_help_panel=PERSON)]
 Emails = Annotated[
     list[str] | None, typer.Option(help="Repeat for several.", rich_help_panel=PERSON)
 ]
-Phones = Emails
-Ibans = Emails
+Phones = Annotated[
+    list[str] | None,
+    typer.Option(
+        help="Repeat for several. Spaces and signs (. , - / _) between the digits don't matter.",
+        rich_help_panel=PERSON,
+    ),
+]
+Ibans = Phones
 CustomerIds = Emails
 Gender = Annotated[
     str | None,
@@ -490,6 +502,7 @@ def erase_cmd(
     nothing = not plan.steps  # FINDINGS E1: usually a typo in an identifier
     if not apply:
         _print_plan(c, plan)
+        _print_similar(c, _similar_emails(plan, profile))
         if nothing:
             c.print(f"\n[bold yellow]{NOTHING_FOUND}[/] {NOTHING_FOUND_HINT}")
         if too_much:
@@ -557,7 +570,16 @@ def erase_cmd(
     # G3: "already erased" is only true for the person that run erased. Extra identifiers are
     # fine (one was found later); a missing one is a typo, or another person's request.
     tokens = _person_tokens(profile, suppression if suppress else None, key)
-    if resuming_erasure and not set(earlier.get("person", ())) <= {t for ts in tokens for t in ts}:
+    whose = set(earlier.get("person", ())) if earlier else set()
+    if resuming_erasure and not whose:
+        # A6, as 024.3 for an incomplete run: with no key there is nothing to compare.
+        raise typer.BadParameter(
+            f"ticket {ticket} has an unfinished run, and without a key (--no-suppress and no "
+            f"{report.CONTENT_KEY_ENV}) nobody can tell whose it was. Use a new ticket: it erases "
+            f"what is left. Its journal: {report.journal_path(report_dir, ticket)}",
+            param_hint="--ticket",
+        )
+    if resuming_erasure and not whose <= {t for ts in tokens for t in ts}:
         raise typer.BadParameter(
             f"ticket {ticket} has an unfinished run for different identifiers (or the key it was "
             "started with is missing, e.g. with --no-suppress). Give all the identifiers of that "
@@ -565,6 +587,18 @@ def erase_cmd(
             f"Its journal: {report.journal_path(report_dir, ticket)}",
             param_hint="--ticket",
         )
+    # Everything the run journal compares stays about the request as it was made: a re-run gives the
+    # same options, and the similar address may be erased by then.
+    request, similar = profile, []
+    if found := _similar_emails(plan, profile):
+        if yes or not _interactive():
+            _print_similar(c, found)
+        else:
+            profile, similar = _ask_similar(c, profile, found)
+            plan = dry_plan()
+            nothing = not plan.steps
+            if too_much := _too_much(plan, stores, max_share):
+                raise typer.BadParameter(f"refusing to erase: {too_much}", param_hint="--max-share")
     # E1: a "nothing found" report must be a deliberate choice, never what a typo produces.
     if nothing and not yes and not resuming_erasure:
         if not _interactive():
@@ -605,7 +639,7 @@ def erase_cmd(
         c.print(
             f"Added to the suppression list ({escape(str(suppression))}): re-uploads are screened."
         )
-    tokens = _person_tokens(profile, suppression if suppress else None, key)
+    tokens = _person_tokens(request, suppression if suppress else None, key)
     interrupted = report.begin_journal(
         report_dir, ticket, (operator or "").strip() or None, tokens[0] if tokens else ()
     )
@@ -642,10 +676,15 @@ def erase_cmd(
             raise
         err = ui.console(err=True)
         reason = friendly(e) if isinstance(e, Exception) else "interrupted"
+        how = (
+            f"with --ticket {escape(ticket)} to finish; its report will say it resumed."
+            if journal.get("person")
+            else "with a new ticket to erase the rest (without a key, this one can't be resumed)."
+        )
         err.print(
             f"\n[bold red]Partly erased:[/] the run stopped after changing records "
             f"({escape(str(reason or e))}). No report was written yet. Re-run the same command "
-            f"with --ticket {escape(ticket)} to finish; its report will say it resumed."
+            f"{how}"
         )
         if os.environ.get(DEBUG_ENV):
             err.print_exception()
@@ -713,13 +752,14 @@ def erase_cmd(
             received=received_on,
             resumed=interrupted,
             suppressed=suppress,
+            similar_emails=similar,
         )
     except report.ReportError as e:
         # The erasure itself has already happened; only the report was refused.
         ui.console(err=True).print(
             f"\n[red]The erasure ran, but no deletion report was written:[/] {escape(str(e))}"
         )
-        raise typer.Exit(1) from e
+        raise typer.Exit(2) from e  # F16: 1 would mean nothing was changed
     path = _write_or_print(r, report_dir, "erasure")
     if report.status(run) == "incomplete" and tokens:
         # G3: the re-run this report asks for will find nothing, and must still know why.
@@ -855,13 +895,15 @@ def rescreen(
     ] = MAX_SHARE,
     qdrant_url: QdrantUrl = LOCAL_QDRANT,
     collection: Collection = "documents",
+    cache_collection: CacheCollection = DEFAULT_CACHE,
     suppression: SuppressionPath = DEFAULT_SUPPRESSION,
 ) -> None:
     """Screen a whole collection against the suppression list, e.g. after restoring a snapshot.
 
     A restored snapshot skips the upload gate and brings erased people back (COMPLIANCE C2).
     This applies the gate to every record already there: blocked records are deleted, strong
-    identifiers redacted, name-only matches listed for a human. Record it in the erasure's
+    identifiers redacted, name-only matches listed for a human. Cached answers built from those
+    records are dropped. Record it in the erasure's
     report with `followup --event snapshot_restored=<name>`.
     """
     from erasure_proof import rescreen as rs
@@ -880,7 +922,12 @@ def rescreen(
         raise typer.BadParameter(f"no collection {collection!r} at {qdrant_url}; run `index`")
     with ui.working(c, f"Screening {store.count()} records..."):
         found = rs.rescreen(
-            store, SentenceTransformerEmbedder(), gates, apply=apply, max_share=max_share
+            store,
+            SentenceTransformerEmbedder(),
+            gates,
+            apply=apply,
+            max_share=max_share,
+            cache=SemanticCache(store.client, cache_collection, derived_location=store.location),
         )
     _print_review(c, found.review)
     from erasure_proof.report import records
@@ -892,7 +939,12 @@ def rescreen(
         f"({len(found.blocked)} delete, {len(found.redacted)} redact); "
         f"{len(found.review)} for review."
     )
-    if hit and not apply:
+    if n := len(found.answers):
+        c.print(
+            f"{'Dropped' if apply else 'Would drop'} {n} cached answer{'' if n == 1 else 's'} "
+            "about them, or built from records that are gone."
+        )
+    if (hit or found.answers) and not apply:
         c.print("Run again with --apply to remove them.")
     if not found.compacted:  # G8
         c.print(
@@ -1028,6 +1080,55 @@ def _person_tokens(
     return [tokens for k in keys if (tokens := request_tokens(profile, k))]
 
 
+def _similar_emails(plan, profile: Profile) -> dict[str, int]:
+    """Addresses with "_" before the person's that nothing settles, and in how many records."""
+    from erasure_proof.find.content import as_read
+
+    records = {
+        (as_read(h.matched_text, SIMILAR, profile).casefold(), h.location, h.chunk_id)
+        for h in plan.review
+        if h.rule == SIMILAR
+    }
+    return dict(sorted(Counter(address for address, _, _ in records).items()))
+
+
+def _print_similar(c, found: dict[str, int]) -> None:
+    """Without the addresses: this is also what a script's log gets."""
+    if found:
+        c.print(
+            f"\n[bold yellow]{len(found)} similar email{'' if len(found) == 1 else 's'}[/] with "
+            '"_" before the address: perhaps the same person, perhaps somebody else. Left alone, '
+            "for review. In a terminal, --apply asks about each one; in a script, add it with "
+            "another --email if it is theirs."
+        )
+
+
+def _ask_similar(c, profile: Profile, found: dict[str, int]) -> tuple[Profile, list[bool]]:
+    """Ask about each similar address before anything is erased. Enter means no."""
+    from dataclasses import replace
+
+    from erasure_proof.report import records
+
+    c.print(
+        '\n[bold yellow]Please check: a similar email was found.[/] It has a "_" before the '
+        "address you gave. That can be the same address in italics, but it can also belong to "
+        "somebody else: these can be two different people."
+    )
+    answers = []
+    for address, n in found.items():
+        c.print(f"\n  You asked to erase:  {', '.join(profile.emails)}", markup=False)
+        c.print(f"  Also found:          {address}  (in {records(n)})", markup=False)
+        theirs = typer.confirm(
+            f"Are you sure {address} is the same person? "
+            "Yes erases it too, and that can't be undone. No keeps it",
+            default=False,
+        )
+        answers.append(theirs)
+        key = "emails" if theirs else "not_emails"
+        profile = replace(profile, **{key: [*getattr(profile, key), address]})
+    return profile, answers
+
+
 def _check_share(max_share: float) -> None:
     if not 0 < max_share <= 1:  # FINDINGS E10; written so that nan fails too
         raise typer.BadParameter(
@@ -1133,8 +1234,9 @@ def _read_person(path: Path) -> dict:
         return typer.BadParameter(why, param_hint="--person")
 
     try:
-        text = sys.stdin.read() if str(path) == "-" else path.read_text(encoding="utf-8")
-        data = json.loads(text)
+        # A17: bytes, because Windows decodes a pipe as cp1252; and PowerShell writes a BOM.
+        raw = sys.stdin.buffer.read() if str(path) == "-" else path.read_bytes()
+        data = json.loads(raw.decode("utf-8-sig"))
     except OSError as e:
         raise bad(f"can't read {path}: {e.strerror}") from None
     except ValueError:
@@ -1275,10 +1377,11 @@ def _print_unscanned(
 def _masked(text: str, profile: Profile) -> str:
     """`text` with every match of the person's identifiers replaced by "[...]"."""
     from erasure_proof.find.content import find_in_text
+    from erasure_proof.report import names_in_id
 
     for m in sorted(find_in_text(text, profile), key=lambda m: m.start, reverse=True):
         text = text[: m.start] + "[...]" + text[m.end :]
-    return text
+    return f"[...]{Path(text).suffix}" if names_in_id(text, profile) else text
 
 
 def _best(hits: list[Hit]) -> str:

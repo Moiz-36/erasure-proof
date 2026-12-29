@@ -4,7 +4,8 @@ People type names, emails and phone numbers into a chat box ("open tickets for
 fred.hernandez@example.net"), and a customer asking about themselves is logged under their own
 user ID. Both are personal data that outlive a delete in the vector database.
 
-Row format: {"id": "q-…", "ts": "2026-…", "user_id": "P01" or null, "query": "…"}.
+Row format: {"id": "q-…", "ts": "2026-…", "user_id": "P01" or null, "query": "…"}. Any other field
+an app adds ("email", "session") is searched and redacted too (A3).
 `user_id` becomes the record's owner tag, so Find's metadata match covers self-service queries
 ("Why was I charged twice?") that contain no identifier at all.
 
@@ -22,9 +23,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 import uuid
+from collections import Counter
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -41,6 +44,7 @@ LOCK_TIMEOUT = 30.0  # seconds
 class QueryLogStore:
     def __init__(self, path: Path) -> None:
         self.path = Path(path)
+        self._repeated: set[str] = set()  # A7: IDs seen on more than one row
 
     @property
     def location(self) -> str:
@@ -81,18 +85,24 @@ class QueryLogStore:
             yield from _parse(self.path.read_bytes())
 
     def iter_chunks(self) -> Iterator[Chunk]:
-        for raw, row in self._lines():
+        lines = list(self._lines())
+        self._repeated |= _repeated_ids(lines)
+        for raw, row in lines:
+            cid = _row_id(raw, row, self._repeated)
             if row is None:
-                cid = _raw_id(raw)
                 yield Chunk(chunk_id=cid, doc_id=cid, owner_id=None, text=raw)
                 continue
             yield Chunk(
-                chunk_id=row["id"],
-                doc_id=row["id"],
+                chunk_id=cid,
+                doc_id=cid,
                 owner_id=row.get("user_id"),
                 text=row["query"],
-                metadata={"ts": row.get("ts")},
+                metadata={k: v for k, v in row.items() if k not in ("id", "user_id", "query")},
             )
+
+    def cited_id(self, chunk_id: str) -> str:
+        """The row's own ID, where several rows share one (A7)."""
+        return _ROW_MARK.sub("", chunk_id)
 
     def delete_chunks(self, chunk_ids: Sequence[str]) -> None:
         drop = set(chunk_ids)
@@ -100,16 +110,16 @@ class QueryLogStore:
             self._rewrite(lambda cid, raw, row: None if cid in drop else raw)
 
     def replace_chunks(self, chunks: Sequence[Chunk], embedder: Embedder | None = None) -> None:
-        new_text = {c.chunk_id: c.text for c in chunks}
-        if not new_text:
+        new = {c.chunk_id: c for c in chunks}
+        if not new:
             return
 
         def change(cid: str, raw: str, row: dict | None) -> str:
-            if cid not in new_text:
+            if cid not in new:
                 return raw
             if row is None:  # a raw line: its redacted text replaces it as it is
-                return new_text[cid]
-            return _dumps(row | {"query": new_text[cid]})
+                return new[cid].text
+            return _dumps(row | new[cid].metadata | {"query": new[cid].text})
 
         self._rewrite(change)
 
@@ -131,7 +141,11 @@ class QueryLogStore:
             # B1: a writer may be halfway through a line. The snapshot ends at its last newline;
             # the cut-off part is read again with the tail, once the writer has finished it.
             data = data[: data.rfind(b"\n") + 1]
-            out = self._changed(_parse(data), change)
+            rows = list(_parse(data))
+            # A7: a row logged since the scan may repeat an ID that was one row's then. Those IDs
+            # match nothing here, so neither row is touched; the next round tells them apart.
+            repeated = self._repeated | _repeated_ids(rows)
+            out = self._changed(_with_ids(rows, repeated), change)
             tmp = self.path.with_suffix(self.path.suffix + ".tmp")
             try:
                 with open(
@@ -139,7 +153,11 @@ class QueryLogStore:
                 ) as f:
                     f.writelines(line + "\n" for line in out)
                     tail = self.path.read_bytes()[len(data) :]
-                    f.writelines(line + "\n" for line in self._changed(_parse(tail), change))
+                    late = list(_parse(tail))
+                    repeated |= _repeated_ids(rows + late)
+                    f.writelines(
+                        line + "\n" for line in self._changed(_with_ids(late, repeated), change)
+                    )
                 private.swap_in(tmp, self.path)
             finally:
                 # F13: a full disk or a failed swap leaves the old log as it was; don't also
@@ -149,8 +167,7 @@ class QueryLogStore:
     @staticmethod
     def _changed(lines, change) -> list[str]:
         out = []
-        for raw, row in lines:
-            cid = row["id"] if row is not None else _raw_id(raw)
+        for cid, raw, row in lines:
             new = change(cid, raw, row)
             if new is not None:
                 out.append(new)
@@ -169,8 +186,34 @@ def _parse(data: bytes) -> Iterator[tuple[str, dict | None]]:
             row = json.loads(raw)
         except json.JSONDecodeError:
             row = None
-        ok = isinstance(row, dict) and isinstance(row.get("id"), str)
-        yield raw, row if ok and isinstance(row.get("query"), str) else None
+        ok = (
+            isinstance(row, dict)
+            and isinstance(row.get("id"), str)
+            and isinstance(row.get("query"), str)
+            and isinstance(row.get("user_id"), str | int | float | None)
+        )
+        yield raw, row if ok else None
+
+
+def _repeated_ids(lines: Sequence[tuple[str, dict | None]]) -> set[str]:
+    counts = Counter(row["id"] for _, row in lines if row is not None)
+    return {i for i, n in counts.items() if n > 1}
+
+
+def _with_ids(lines, repeated: set[str]) -> list[tuple[str, str, dict | None]]:
+    return [(_row_id(raw, row, repeated), raw, row) for raw, row in lines]
+
+
+_ROW_MARK = re.compile(r" \(row [0-9a-f]{16}\)$")
+
+
+def _row_id(raw: str, row: dict | None, repeated: set[str]) -> str:
+    """The row's record ID. A chat session's ID can be on every question of the session (A7)."""
+    if row is None:
+        return _raw_id(raw)
+    if row["id"] in repeated:
+        return f"{row['id']} (row {_raw_id(raw).removeprefix('raw:')})"
+    return row["id"]
 
 
 def _dumps(row: dict) -> str:

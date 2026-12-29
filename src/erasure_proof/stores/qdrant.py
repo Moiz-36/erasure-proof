@@ -7,6 +7,8 @@ import random
 import time
 import uuid
 from collections.abc import Iterator, Sequence
+from dataclasses import replace
+from typing import Any
 from urllib.request import getproxies
 
 from qdrant_client import QdrantClient, models
@@ -66,9 +68,14 @@ REWRITE_ALL_BELOW = 10_000  # points
 QDRANT_DEFAULTS = (0.2, 1000)  # deleted_threshold, vacuum_min_vector_number
 
 
+# A21: the threshold while a small collection's payloads are moved to or from disk and back. It
+# says which way they were, and it is on the server, so whoever comes after a killed run can tell.
+PAYLOADS_WERE_ON_DISK = {0.0002: False, 0.0003: True}
+
+
 def left_lowered(optimizer_config) -> bool:
     """An earlier run was killed mid-compaction: these are compaction's own values (F5)."""
-    return optimizer_config.deleted_threshold == COMPACT_THRESHOLD
+    return optimizer_config.deleted_threshold in (COMPACT_THRESHOLD, *PAYLOADS_WERE_ON_DISK)
 
 
 def restore_values(before) -> tuple[float, int]:
@@ -91,10 +98,15 @@ class QdrantStore:
     def __init__(self, client: QdrantClient, collection: str = "documents") -> None:
         self.client = client
         self.collection = collection
+        self._forget()
+        self.compaction_checked = True  # False: `compact` couldn't see the segments (G18)
+
+    def _forget(self) -> None:
         # G14: points another tool created have IDs that aren't uuid5(chunk_id). Their real IDs
         # are remembered as they are read, so erasing addresses the point that exists.
-        self._foreign: dict[str, list[int | str]] = {}
-        self.compaction_checked = True  # False: `compact` couldn't see the segments (G18)
+        self._foreign: dict[str, int | str] = {}
+        self._repeated: set[str] | None = None  # A7: chunk IDs of several points; None: not read
+        self._as_stored: dict[str, dict[str, Any]] = {}  # payload values a Chunk holds otherwise
 
     @classmethod
     def connect(cls, url: str | None = None, collection: str = "documents") -> QdrantStore:
@@ -118,6 +130,7 @@ class QdrantStore:
         return f"qdrant:{self.collection}"
 
     def recreate(self, dim: int) -> None:
+        self._forget()
         if self.client.collection_exists(self.collection):
             self.client.delete_collection(self.collection)
         self.client.create_collection(
@@ -144,10 +157,25 @@ class QdrantStore:
                 points_selector=models.PointIdsList(points=stale[i : i + UPSERT_BATCH]),
                 wait=True,
             )
+        self._forget()
 
     def _dim(self) -> int | None:
         vectors = _retry(self.client.get_collection, self.collection).config.params.vectors
         return getattr(vectors, "size", None)  # named vectors: not a collection of ours
+
+    def check_vectors(self, dim: int) -> None:
+        """Raise unless vectors of this size can be written here (A16).
+
+        Redacting re-embeds, after the first deletes. Another size, or named vectors, would stop
+        the run there.
+        """
+        size = self._dim()
+        if size != dim:
+            has = "named vectors" if size is None else f"vectors of size {size}"
+            raise ErasureProofError(
+                f"{self.location} has {has}, but this tool's model makes one of size {dim}, so "
+                "redacted text couldn't be stored. Nothing was changed"
+            )
 
     def _stored_ids(self) -> list[int | str]:
         ids, offset = [], None
@@ -171,7 +199,7 @@ class QdrantStore:
         points = _retry(
             self.client.retrieve,
             self.collection,
-            ids=self._all_ids(chunk_ids),
+            ids=self._real_ids(chunk_ids),
             with_payload=True,
         )
         return {c.chunk_id: c for c in map(self._chunk, points)}
@@ -188,18 +216,16 @@ class QdrantStore:
 
     def overwrite(self, chunks: Sequence[Chunk], vectors: Sequence[Sequence[float]]) -> None:
         """Replace records that were read from this collection, at the IDs they really have."""
-        maybe = [point_id(c.chunk_id) for c in chunks if c.chunk_id in self._foreign]
-        found = _retry(self.client.retrieve, self.collection, ids=maybe) if maybe else []
-        ours = {str(p.id) for p in found}  # a foreign point can have a twin with our ID
-        points = []
-        for c, v in zip(chunks, vectors, strict=True):
-            ids = self._foreign.get(c.chunk_id, [])
-            if not ids or point_id(c.chunk_id) in ours:
-                ids = [*ids, point_id(c.chunk_id)]
-            points += [
-                models.PointStruct(id=i, vector=list(v), payload=c.to_payload()) for i in ids
+        self._write(
+            [
+                models.PointStruct(
+                    id=self._real_id(c.chunk_id),
+                    vector=list(v),
+                    payload=c.to_payload() | self._as_stored.get(c.chunk_id, {}),
+                )
+                for c, v in zip(chunks, vectors, strict=True)
             ]
-        self._write(points)
+        )
 
     def _write(self, points: Sequence[models.PointStruct]) -> None:
         for i in range(0, len(points), UPSERT_BATCH):
@@ -215,18 +241,53 @@ class QdrantStore:
             chunk = Chunk.from_payload(point.payload or {})
         except ErasureProofError as e:
             raise ErasureProofError(f"{self.location}, point {point.id}: {e}") from None
+        cid, stored = chunk.chunk_id, {}
+        if self._foreign.get(cid, point.id) != point.id:  # a second one, written since the scan
+            self._repeated = (self._repeated or set()) | {cid}
+        if self._repeated and cid in self._repeated:
+            chunk = replace(chunk, chunk_id=f"{cid} (point {point.id})")
+            stored["chunk_id"] = cid
+        if point.payload.get("owner_id") != chunk.owner_id:
+            stored["owner_id"] = point.payload["owner_id"]
+        if stored:
+            self._as_stored[chunk.chunk_id] = stored
         if str(point.id) != point_id(chunk.chunk_id):
-            ids = self._foreign.setdefault(chunk.chunk_id, [])
-            if point.id not in ids:
-                ids.append(point.id)
+            self._foreign[chunk.chunk_id] = point.id
         return chunk
+
+    def cited_id(self, chunk_id: str) -> str:
+        """The chunk ID as the payload has it, where several points share one (A7)."""
+        return self._as_stored.get(chunk_id, {}).get("chunk_id", chunk_id)
+
+    def _find_repeated(self) -> set[str]:
+        seen: set[str] = set()
+        repeated: set[str] = set()
+        offset = None
+        while True:
+            points, offset = _retry(
+                self.client.scroll,
+                self.collection,
+                limit=_SCROLL_PAGE,
+                offset=offset,
+                with_payload=["chunk_id"],
+                with_vectors=False,
+            )
+            for p in points:
+                cid = (p.payload or {}).get("chunk_id")
+                if isinstance(cid, str):  # anything else is refused when the point is read
+                    (repeated if cid in seen else seen).add(cid)
+            if offset is None:
+                return repeated
 
     def foreign_ids(self, chunk_ids: Sequence[str]) -> dict[str, str]:
         """The real point IDs of those of these chunks that this tool didn't create (G14)."""
-        return {c: ", ".join(map(str, self._foreign[c])) for c in chunk_ids if c in self._foreign}
+        return {c: str(self._foreign[c]) for c in chunk_ids if c in self._foreign}
 
-    def _all_ids(self, chunk_ids: Sequence[str]) -> list[int | str]:
-        return [i for c in chunk_ids for i in (*self._foreign.get(c, ()), point_id(c))]
+    def _real_id(self, chunk_id: str) -> int | str:
+        return self._foreign.get(chunk_id, point_id(chunk_id))
+
+    def _real_ids(self, chunk_ids: Sequence[str]) -> list[int | str]:
+        return [self._real_id(c) for c in chunk_ids]
 
     def search(self, vector: Sequence[float], k: int = 5) -> list[tuple[Chunk, float]]:
         response = _retry(
@@ -239,7 +300,8 @@ class QdrantStore:
         return [(self._chunk(p), p.score) for p in response.points]
 
     def iter_chunks(self) -> Iterator[Chunk]:
-        self._foreign = {}
+        if self._repeated is None:
+            self._repeated = self._find_repeated()
         offset = None
         while True:
             points, offset = _retry(
@@ -264,9 +326,11 @@ class QdrantStore:
         _retry(
             self.client.delete,
             self.collection,
-            points_selector=models.PointIdsList(points=self._all_ids(chunk_ids)),
+            points_selector=models.PointIdsList(points=self._real_ids(chunk_ids)),
             wait=True,
         )
+        for c in chunk_ids:
+            self._foreign.pop(c, None)
 
     def replace_chunks(self, chunks: Sequence[Chunk], embedder: Embedder) -> None:
         """Re-embed and overwrite, at the point IDs the records already have."""
@@ -280,11 +344,12 @@ class QdrantStore:
         points = _retry(
             self.client.retrieve,
             self.collection,
-            ids=self._all_ids(chunk_ids),
+            ids=self._real_ids(chunk_ids),
             with_payload=True,
             with_vectors=True,
         )
-        return {(p.payload or {})["chunk_id"]: list(p.vector) for p in points}
+        # Named vectors: nothing to compare with. A run is refused before it needs them (A16).
+        return {self._chunk(p).chunk_id: p.vector for p in points if isinstance(p.vector, list)}
 
     # ---- physical deletion (DECISIONS.md 017) ----
 
@@ -315,6 +380,9 @@ class QdrantStore:
             return False
         before = _retry(self.client.get_collection, self.collection).config.optimizer_config
         threshold, minimum = restore_values(before)  # F5: not a killed run's lowered values
+        was_on_disk = PAYLOADS_WERE_ON_DISK.get(before.deleted_threshold)
+        if was_on_disk is not None:
+            self._store_payloads(on_disk=was_on_disk)
         # 0: Qdrant decides
         segments = 0 if left_lowered(before) else before.default_segment_number
         _retry(
@@ -379,12 +447,19 @@ class QdrantStore:
         if (found := left()) and sum(points for points, _ in found) < REWRITE_ALL_BELOW:
             # Not the vectors' on_disk: once set it can't be unset, and Qdrant refuses a snapshot
             # whose vector settings differ from the collection's.
-            kept = _retry(self.client.get_collection, self.collection).config.params.on_disk_payload
+            params = _retry(self.client.get_collection, self.collection).config.params
+            kept = bool(params.on_disk_payload)
+            (marker,) = [t for t, was in PAYLOADS_WERE_ON_DISK.items() if was == kept]
+            _retry(
+                self.client.update_collection,
+                self.collection,
+                optimizers_config=models.OptimizersConfigDiff(deleted_threshold=marker),
+            )
             try:
                 self._store_payloads(on_disk=not kept)
                 self._wait_until_optimized(timeout)
             finally:
-                self._store_payloads(on_disk=bool(kept))
+                self._store_payloads(on_disk=kept)
             self._wait_until_optimized(timeout)
 
     def _store_payloads(self, *, on_disk: bool) -> None:

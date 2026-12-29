@@ -109,7 +109,8 @@ class SemanticCache:
         comes after the write on purpose: a source erased later than the check finds the entry
         already there, and the erasure's own last pass (E23) drops it.
         """
-        self.put(entry_id, query, query_vector, answer, [c.chunk_id for c in sources])
+        cited = [store.cited_id(c.chunk_id) for c in sources]
+        self.put(entry_id, query, query_vector, answer, cited)
         now = store.get_chunks([c.chunk_id for c in sources])
         if all(now.get(c.chunk_id) == c for c in sources):
             return True

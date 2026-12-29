@@ -6,6 +6,9 @@ Confidence rule (DECISIONS.md 009):
           because the strong identifier tells us which of two same-named people it is.
   review  the chunk only contains WEAK identifiers (name forms). It might be a namesake, so a
           human decides. Erase never acts on review hits.
+An email with "_" before it is weak too. The person's phone, IBAN or customer ID in the same chunk
+says it is theirs. Their usual email doesn't (two addresses side by side are often two people), and
+nor does another chunk of the document.
 
 Derived records (DECISIONS.md 013): a record built from other chunks, like a semantic cache
 answer, lists them in `metadata["derived_from"]`. After every store has been scanned, such a
@@ -43,9 +46,9 @@ from dataclasses import replace
 from erasure_proof.find.content import Match, find_in_record, find_in_text
 from erasure_proof.find.hits import Confidence, Hit
 from erasure_proof.find.metadata import owned_by
-from erasure_proof.profile import Profile
+from erasure_proof.profile import SIMILAR, Profile
 from erasure_proof.records import DERIVED_FROM, Chunk
-from erasure_proof.stores.base import Store
+from erasure_proof.stores.base import Store, cited_id
 
 __all__ = ["Hit", "anchored_docs", "find", "hits_for", "spread_by_document"]
 
@@ -78,8 +81,9 @@ def find(
         if confidence_of.get((h.location, h.chunk_id)) != "high":
             confidence_of[(h.location, h.chunk_id)] = h.confidence
     by_id: dict[str, list[tuple[str, Confidence]]] = {}
+    store_at = {s.location: s for s in stores}
     for (loc, cid), conf in confidence_of.items():
-        by_id.setdefault(cid, []).append((loc, conf))
+        by_id.setdefault(cited_id(store_at[loc], cid), []).append((loc, conf))
     source_of = {s.location: getattr(s, "derived_location", None) for s in stores}
 
     for location, chunk in derived:
@@ -149,7 +153,7 @@ def spread_by_document(
     mixed = {d for d, gs in genders.items() if len(gs) > 1}
 
     def raise_it(h: Hit) -> bool:
-        if h.confidence != "review" or h.doc_id not in anchored:
+        if h.confidence != "review" or h.doc_id not in anchored or h.rule == SIMILAR:
             return False
         g = _salutation(h)
         if g is None:
@@ -178,6 +182,10 @@ def hits_for(location: str, chunk: Chunk, owner: str | None, matches: Sequence[M
 
     strong = owner is not None or any(m.variant.strength == "strong" for m in matches)
     confidence: Confidence = "high" if strong else "review"
+    known = owner is not None or any(
+        m.variant.strength == "strong" and m.variant.kind != "email" for m in matches
+    )
+    similar: Confidence = "high" if known else "review"
 
     out: list[Hit] = []
     if owner is not None:
@@ -205,7 +213,7 @@ def hits_for(location: str, chunk: Chunk, owner: str | None, matches: Sequence[M
                 m.variant.rule,
                 (m.start, m.end),
                 m.text,
-                confidence,
+                similar if m.variant.rule == SIMILAR else confidence,
                 field=m.field,
             )
         )

@@ -35,8 +35,8 @@ import os
 import re
 import secrets
 import warnings
-from collections.abc import Iterable, Sequence
-from dataclasses import asdict, dataclass, field
+from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -47,14 +47,18 @@ from erasure_proof.errors import ErasureProofError
 from erasure_proof.find import Hit, hits_for, spread_by_document
 from erasure_proof.find.content import (
     _WORD,
+    LONGER_DOMAIN,
+    NOT_AFTER_DECIMAL,
+    NOT_BEFORE_DECIMAL,
+    NUMBER_SEP,
     Match,
     find_in_record,
     find_in_text,
-    normalise,
-    to_original,
+    readings,
 )
 from erasure_proof.find.metadata import owned_by
 from erasure_proof.profile import (
+    SIMILAR,
     STRENGTH,
     Kind,
     Profile,
@@ -65,7 +69,7 @@ from erasure_proof.profile import (
     name_key,
     phone_key,
 )
-from erasure_proof.records import Chunk
+from erasure_proof.records import Chunk, payload_fields
 
 Mode = Literal["plain", "hashed"]
 LOCATION = "ingest"  # Hits need a location; the gate sees chunks before any store does
@@ -102,19 +106,30 @@ class ProfileGate:
 
 # ---- hashed: keyed tokens only ------------------------------------------------------------
 
-# Words of one name may be separated by spaces, dots, commas or a hyphen ("M.-T. Renner").
-_NAME_GAP = re.compile(r"[\s.,-]+")
+# Words of one name may be separated by spaces, dots, commas or a hyphen ("M.-T. Renner"), or an
+# apostrophe ("O'Brien" is two words here, in the tokens too).
+_NAME_GAP = re.compile(r"[\s.,'-]+")
 _MAX_NAME_WORDS = 5
 EMAIL_SHAPE = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 # Any country (+44 …, 0044 …) or a national number, brackets allowed, as in content.py.
 _PHONE = re.compile(
-    r"(?<![\d+])(?:(?:\+|00)\d{1,3}[ \t/().-]{0,3}(?:\(0\)[ \t/().-]{0,3})?|\(?0)"
+    r"(?<![\d+])(?:\+|\(?0)"
     # T22: no phone number has more than 15 digits. Without a limit, a long run of digits in an
     # upload became one candidate, tried at every length: work grew with its square.
-    r"[ \t/().-]{0,3}\d(?:[ \t/().-]{0,3}\d){0,20}"
+    rf"(?:{NUMBER_SEP}\d){{1,24}}"
 )
-IBAN_SHAPE = re.compile(r"(?<![A-Z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]){8,32}", re.IGNORECASE)
-_ID = re.compile(r"(?<![\w-])[\w-]+(?![\w-])")
+_IBAN = re.compile(
+    rf"(?<![A-Z0-9])[A-Z]{{2}}{NUMBER_SEP}\d{NUMBER_SEP}\d(?:{NUMBER_SEP}[A-Z0-9]){{8,32}}",
+    re.IGNORECASE,
+)
+# Everything a local part may hold (RFC 5322); 64 is its longest length, and keeps this linear.
+_EMAIL = re.compile(r"[\w.!#$%&'*+/=?^`{|}~-]{1,64}@[\w-]+(?:\.[\w-]+){1,10}")
+_LONGER_DOMAIN = re.compile(LONGER_DOMAIN, re.IGNORECASE)
+_ID_PART = re.compile(r"[^\W_]+")
+_ID_GAP = re.compile(r"[-_ ./]|[^\w\s]{1,3}")
+_ID_END = re.compile(r"(?!\w|-\w)")
+_ALL_DIGITS_ALONE = re.compile(rf"{NOT_AFTER_DECIMAL}\d+{NOT_BEFORE_DECIMAL}")
+_MAX_ID_PARTS = 8
 
 
 @lru_cache(maxsize=65536)
@@ -129,12 +144,25 @@ def name_words_key(text: str) -> str:
     return " ".join(name_key(w) for w in _WORD.findall(text))
 
 
+def id_key(text: str) -> str:
+    """The key the gate compares customer IDs by: "P-01", "P 01" and "P01" are one ID, as in Find.
+    An ID of digits only keeps its separators, whichever they are ("2024/15" is "2024-15")."""
+    key = customer_id_key(text)
+    if any(ch.isalpha() for ch in key):
+        return "".join(ch for ch in key if ch.isalnum())
+    return re.sub(r"[-_ ./]", "-", key)
+
+
 def tokens_for(profile: Profile, key: bytes) -> dict[str, list[str]]:
     """Every identifier of the profile as a keyed token, by kind. Nothing readable is kept."""
     out: dict[str, set[str]] = {}
     for v in profile.variants:
+        if v.rule == SIMILAR:
+            continue  # the gate sees the "_" itself
         normalised = name_words_key(v.text) if v.kind == "name" else v.key
         out.setdefault(v.kind, set()).add(token(key, v.kind, normalised))
+        if v.kind == "customer_id":  # beside the plain key, which `owner` compares tags by
+            out[v.kind].add(token(key, v.kind, id_key(v.text)))
     return {k: sorted(v) for k, v in out.items()}
 
 
@@ -162,36 +190,20 @@ class HashedGate:
         return None
 
     def matches(self, text: str) -> list[Match]:
-        # On the normalised text, spans mapped back, as in find_in_text (attack report #3).
-        norm, starts, ends = normalise(text)
-        found = (self._names(norm) if "name" in self.tokens else []) + self._strong(norm)
+        found = []
+        for group in _candidates(text):
+            for kind, normalised, start, end in group:
+                if self._has(kind, normalised):
+                    surface = text[start:end]
+                    similar = kind == "email" and not normalised.startswith("_")
+                    rule = SIMILAR if similar and surface.startswith("_") else "suppressed"
+                    found.append(Match(Variant(surface, kind, rule, ""), start, end, surface))
+                    break
         found.sort(key=lambda m: (m.start, -(m.end - m.start)))
         out: list[Match] = []
         for m in found:  # longest match wins an overlap, as in find_in_text
             if not (out and m.start < out[-1].end):
                 out.append(m)
-        if norm is not text:
-            out = [to_original(m, text, starts, ends) for m in out]
-        return out
-
-    def _match(self, kind: Kind, text: str, start: int, end: int) -> Match:
-        surface = text[start:end]
-        return Match(Variant(surface, kind, "suppressed", ""), start, end, surface)
-
-    def _names(self, text: str) -> list[Match]:
-        return self._pick(text, _name_candidates(text))
-
-    def _strong(self, text: str) -> list[Match]:
-        return self._pick(text, _strong_candidates(text))
-
-    def _pick(self, text: str, groups: tuple[Candidates, ...]) -> list[Match]:
-        """From each group of alternatives, the first one that is this person's token."""
-        out = []
-        for group in groups:
-            for kind, normalised, start, end in group:
-                if self._has(kind, normalised):
-                    out.append(self._match(kind, text, start, end))
-                    break
         return out
 
 
@@ -201,6 +213,20 @@ Candidates = tuple[tuple[Kind, str, int, int], ...]
 
 
 @lru_cache(maxsize=256)
+def _candidates(text: str) -> tuple[Candidates, ...]:
+    """Every group, from every reading of the text, with spans in the text as written."""
+    groups = [
+        tuple((kind, key, *r.to_original(start, end)) for kind, key, start, end in group)
+        for r in readings(text)
+        for group in (
+            _number_candidates(r.text)
+            if r.numbers_only
+            else (*_name_candidates(r.text), *_strong_candidates(r.text))
+        )
+    ]
+    return tuple(dict.fromkeys(groups))  # most readings of most texts agree
+
+
 def _name_candidates(text: str) -> tuple[Candidates, ...]:
     words = list(_WORD.finditer(text))
     keys = [name_key(w.group()) for w in words]
@@ -219,15 +245,17 @@ def _name_candidates(text: str) -> tuple[Candidates, ...]:
     return tuple(out)
 
 
-@lru_cache(maxsize=256)
 def _strong_candidates(text: str) -> tuple[Candidates, ...]:
-    out = [
-        (("email", email_key(m.group()), m.start(), m.end()),) for m in EMAIL_SHAPE.finditer(text)
-    ]
+    emails = [_email_candidates(text, m) for m in _EMAIL.finditer(text)]
+    return tuple(emails + _number_candidates(text) + _id_candidates(text))
+
+
+def _number_candidates(text: str) -> list[Candidates]:
+    out = []
     # A phone or IBAN pattern can over-capture ("... 4412 33 is the IBAN"), so every cut is an
     # alternative, longest first; the first that is a known token wins.
-    for pattern, kind, key_of in ((_PHONE, "phone", phone_key), (IBAN_SHAPE, "iban", iban_key)):
-        for m in pattern.finditer(text):
+    for pattern, kind, key_of in ((_PHONE, "phone", phone_key), (_IBAN, "iban", iban_key)):
+        for m in _overlapping(pattern, text):
             raw = m.group()
             out.append(
                 tuple(
@@ -239,11 +267,63 @@ def _strong_candidates(text: str) -> tuple[Candidates, ...]:
                     and not text[m.start() + cut : m.start() + cut + 1].isdigit()
                 )
             )
-    out += [
-        (("customer_id", customer_id_key(m.group()), m.start(), m.end()),)
-        for m in _ID.finditer(text)
+    return out
+
+
+def _overlapping(pattern: re.Pattern[str], text: str) -> Iterator[re.Match[str]]:
+    """Matches from every start: one number runs on into the next in a list of them."""
+    m = pattern.search(text)
+    while m:
+        yield m
+        m = pattern.search(text, m.start() + 1)
+
+
+def _email_candidates(text: str, m: re.Match[str]) -> Candidates:
+    """Every address Find could see here, longest first: a quote or "=" before it isn't part of
+    it, and neither is a word after it ("…@example.net.Danke")."""
+    at = text.index("@", m.start())
+    starts = [i for i in range(m.start(), at) if i == 0 or not re.match(r"[\w.+-]", text[i - 1])]
+    first_dot = text.index(".", at)
+    ends = [
+        i
+        for i in range(m.end(), first_dot + 1, -1)
+        if i == m.end() or text[i] == "_" or (text[i] == "." and not _LONGER_DOMAIN.match(text, i))
     ]
-    return tuple(out)
+    found = [(email_key(text[a:b]), a, b) for a in starts for b in ends]
+    # Without the "_" before it too: that is a similar address, for a person to decide on.
+    found += [(key.lstrip("_"), a, b) for key, a, b in found if key.startswith("_")]
+    return tuple(("email", *f) for f in found)
+
+
+def _id_candidates(text: str) -> list[Candidates]:
+    """Customer IDs, with or without separators, by the rules of content.py's pattern."""
+    parts = list(_ID_PART.finditer(text))
+    out = []
+    for i, first in enumerate(parts):
+        start = first.start()
+        if start and (text[start - 1] in "-_"):
+            continue
+        group, spaced, plain = [], False, True
+        for n in range(i, min(i + _MAX_ID_PARTS, len(parts))):
+            end = parts[n].end()
+            if n > i:
+                gap = text[parts[n - 1].end() : parts[n].start()]
+                if not _ID_GAP.fullmatch(gap):
+                    break
+                spaced |= gap not in "-_"
+                plain &= gap in "-_ ./"
+            surface = text[start:end]
+            if not _ID_END.match(text, end):
+                continue
+            if surface.isdigit() and not _ALL_DIGITS_ALONE.fullmatch(text, start, end):
+                continue
+            if spaced and not any(ch.isdigit() for ch in surface):
+                continue  # ordinary words
+            keys = [customer_id_key(surface), *([id_key(surface)] if plain else [])]
+            group += [("customer_id", k, start, end) for k in dict.fromkeys(keys)]
+        if group:
+            out.append(tuple(reversed(group)))
+    return out
 
 
 # ---- the list -----------------------------------------------------------------------------
@@ -419,8 +499,11 @@ class SuppressionList:
         if cut is not None:  # F10: drop the cut-off line, so the new one isn't glued to it
             with self.path.open("r+b") as f:
                 f.truncate(cut)
+        # A19: a list edited by hand or copied may lack its last newline.
+        before = self.path.read_bytes() if self.path.exists() else b""
         with open(self.path, "a", encoding="utf-8", opener=private.opener) as f:
-            f.write(json.dumps(asdict(entry), ensure_ascii=False) + "\n")
+            newline = "\n" if before and not before.endswith(b"\n") else ""
+            f.write(newline + json.dumps(asdict(entry), ensure_ascii=False) + "\n")
             f.flush()
             os.fsync(f.fileno())  # F10: on disk before the first delete relies on it (F3)
         return entry
@@ -561,7 +644,9 @@ class Screened:
     per_person: list[int] = field(default_factory=list)
 
 
-def screen(chunks: Iterable[Chunk], gates: Sequence[Gate]) -> Screened:
+def screen(
+    chunks: Iterable[Chunk], gates: Sequence[Gate], *, merge_overlaps: bool = False
+) -> Screened:
     """Apply Erase's rules (014) to incoming chunks, for every person on the list at once.
 
     Hits are spread by document per person (019), so a name-only paragraph of an upload whose
@@ -571,14 +656,22 @@ def screen(chunks: Iterable[Chunk], gates: Sequence[Gate]) -> Screened:
     Spreading only sees this call's chunks. A body paragraph uploaded on its own, without the
     header that anchors it, is indexed unchanged and listed for review, the same as any name-only
     upload. Upload whole documents in one call to get the spread.
+
+    Where two people's mentions overlap, the chunk is blocked. With `merge_overlaps`, everything
+    they cover together is redacted instead.
     """
     chunks = list(chunks)
     out = Screened()
     hits_by_chunk: list[list] = [[] for _ in chunks]  # by position: an upload may repeat an ID
-    for g in gates:
-        per_chunk = [
-            hits_for(LOCATION, c, g.owner(c), find_in_record(c, g.matches)) for c in chunks
-        ]
+    # Text by text, not person by person: every person's gate reuses the text's candidates.
+    per_gate = zip(
+        *(
+            [hits_for(LOCATION, c, g.owner(c), find_in_record(c, g.matches)) for g in gates]
+            for c in chunks
+        ),
+        strict=True,
+    )
+    for g, per_chunk in zip(gates, per_gate, strict=bool(chunks)):
         flat = [h for hs in per_chunk for h in hs]
         spread = iter(spread_by_document(flat, gender=g.gender))
         out.per_person.append(0)
@@ -600,7 +693,10 @@ def screen(chunks: Iterable[Chunk], gates: Sequence[Gate]) -> Screened:
             # Only the high hits: another person's name-only mention in the same chunk is
             # theirs to review, not to be redacted because someone else's email is nearby.
             high = [h for h in step.hits if h.confidence == "high"]
-            new = None if _overlap(high, step.hits) else erase.redact_record(chunk, high)
+            if merge_overlaps:
+                new = erase.redact_record(chunk, _merged(chunk, high, step.hits))
+            else:
+                new = None if _overlap(high, step.hits) else erase.redact_record(chunk, high)
             if new is None:  # two people's spans overlap: don't guess, keep it out
                 out.blocked.append(chunk.chunk_id)
             else:
@@ -608,10 +704,31 @@ def screen(chunks: Iterable[Chunk], gates: Sequence[Gate]) -> Screened:
                 out.redacted.append(chunk.chunk_id)
                 if erase.anchors_its_document(high):
                     out.anchors.append(chunk.chunk_id)
-                if len(high) < len(step.hits):
+                if p.review or len(high) < len(step.hits):
                     out.review.append(chunk.chunk_id)
         else:  # delete: an erased person owns it
             out.blocked.append(chunk.chunk_id)
+    return out
+
+
+def _merged(chunk: Chunk, high: Sequence[Hit], every: Sequence[Hit]) -> list[Hit]:
+    """`high`, each grown over whatever overlaps it, so no broken piece of a name is left."""
+    values = {(): chunk.text, **dict(payload_fields(chunk))}
+    out: list[Hit] = []
+    for h in sorted(high, key=lambda h: h.span[0] - h.span[1]):  # longest first: it names the kind
+        start, end = h.span
+        if any(h.field == o.field and o.span[0] < end and start < o.span[1] for o in out):
+            continue
+        grown = True
+        while grown:
+            near = [
+                o.span
+                for o in every
+                if o.field == h.field and o.span[0] < end and start < o.span[1]
+            ]
+            wider = (min(a for a, _ in near), max(b for _, b in near))
+            grown, (start, end) = wider != (start, end), wider
+        out.append(replace(h, span=(start, end), matched_text=values[h.field][start:end]))
     return out
 
 

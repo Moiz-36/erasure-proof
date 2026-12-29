@@ -4,6 +4,8 @@ Usage: launcher.py [OPTIONS] COMMAND [ARGS]...
 
  New here? Run `erasure-proof doctor`.
 
+ Good to know: DE67 3562, DE67-3562, DE67.3562, DE67,3562, DE67/3562 and DE67_3562 are the same IBAN here. 0151 221, 0151-221, 0151.221, 0151,221, 0151/221 and 0151_221 are the same phone. Numbers in words count too: null eins fünf eins, zero one five one.
+
 ┌─ Options   ┐
 │ --install-completion  <bool>  Install completion for the current shell.  │
 │ --show-completion  <bool>  Show completion for the current shell, to copy it or customize the installation.  │

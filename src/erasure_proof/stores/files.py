@@ -12,8 +12,9 @@ content match can find a person here.
 
 What is read, and what isn't (attack report 2026-12-08, #5, #7, #8):
   - Every common text format, not only *.txt: a .md or .csv holds an email just as well.
-  - UTF-8, else Latin-1 (older German files). A file is written back in the encoding it was
-    read in, so a redaction changes only the redacted spans.
+  - UTF-8, UTF-16 and UTF-32 with their byte order mark, else Latin-1 (older German files). A
+    file is written back in the encoding it was read in, so a redaction changes only the
+    redacted spans.
   - Symlinks are never followed: the target may be outside the folder, and erasing there is
     not this store's call.
   - Anything not read is listed in `unscanned` with the reason. The pipeline turns that into a
@@ -22,6 +23,7 @@ What is read, and what isn't (attack report 2026-12-08, #5, #7, #8):
 
 from __future__ import annotations
 
+import codecs
 import os
 import re
 import shutil
@@ -84,6 +86,10 @@ class SourceFileStore:
                 self.unscanned[rel] = f"could not be read: {e.strerror}"
                 continue
             self._encoding[rel] = encoding
+            if "\0" in text:
+                # A2: UTF-16 with no mark, or cut off, reads as Latin-1 with a NUL in every pair,
+                # and no pattern matches through that.
+                self.unscanned[rel] = "unknown text encoding (perhaps UTF-16): save it as UTF-8"
             if path.suffix.lower() == ".eml" and _BASE64_PART.search(text):
                 # FINDINGS E14: a base64 body can't be matched or redacted in place. The
                 # headers are still scanned below; the file is listed so a person decodes it.
@@ -152,21 +158,31 @@ class SourceFileStore:
         return path
 
 
+# A2: Notepad's and Excel's "Unicode". The mark says which one, so nothing is guessed. UTF-32
+# first: its little-endian mark starts with UTF-16's.
+_MARKS = {
+    codecs.BOM_UTF32_LE: "utf-32-le",
+    codecs.BOM_UTF32_BE: "utf-32-be",
+    codecs.BOM_UTF16_LE: "utf-16-le",
+    codecs.BOM_UTF16_BE: "utf-16-be",
+}
+
 _BASE64_PART = re.compile(r"(?im)^content-transfer-encoding:\s*base64\s*$")
 
 
 def _read(path: Path) -> tuple[str, str]:
-    # newline="": keep CRLF/LF exactly as on disk, so a redaction changes only the redacted
-    # spans and the spans line up with the file.
+    # Decoded from bytes: CRLF/LF stay exactly as on disk, so a redaction changes only the
+    # redacted spans and the spans line up with the file. So does the byte order mark.
     # B3: cp1252 before latin-1. Windows-1252 is what "not UTF-8" usually means for documents
     # (Word, Outlook, Excel exports). Read as latin-1, its ’ € „ (0x80-0x9F) become control
     # characters, and the apostrophe folding (E4) can't see them. cp1252 leaves five bytes
     # undefined; a file holding one falls through to latin-1, which decodes any byte. Either
     # way the file is written back in the encoding it was read in, so bytes round-trip.
-    for encoding in ("utf-8", "cp1252", "latin-1"):
+    data = path.read_bytes()
+    marked = [encoding for mark, encoding in _MARKS.items() if data.startswith(mark)]
+    for encoding in (*marked, "utf-8", "cp1252", "latin-1"):
         try:
-            with path.open(encoding=encoding, newline="") as f:
-                return f.read(), encoding
+            return data.decode(encoding), encoding
         except UnicodeDecodeError:
             continue
     raise AssertionError("unreachable: latin-1 decodes every byte")

@@ -12,8 +12,8 @@ Usage: launcher.py erase [OPTIONS]
 │ --first-name  <str>  Needs --last-name.  │
 │ --last-name  <str>  │
 │ --email  <list[str]>  Repeat for several.  │
-│ --phone  <list[str]>  Repeat for several.  │
-│ --iban  <list[str]>  Repeat for several.  │
+│ --phone  <list[str]>  Repeat for several. Spaces and signs (. , - / _) between the digits don't matter.  │
+│ --iban  <list[str]>  Repeat for several. Spaces and signs (. , - / _) between the digits don't matter.  │
 │ --customer-id  <list[str]>  Repeat for several.  │
 │ --gender  <str>  'f' or 'm', from the CRM. Keeps other-gender salutations in review.  │
 │ --person  <path>  The identifiers as JSON, from a file or - for stdin, so they don't end up in your shell history: {"last_name": "…", "emails": ["…"], "customer_ids": ["…"]}. In a terminal, give no identifier at all to be asked for them.  │

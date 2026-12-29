@@ -25,6 +25,8 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Literal
 
+from erasure_proof import number_words
+
 Kind = Literal["name", "email", "phone", "iban", "customer_id"]
 Strength = Literal["strong", "weak"]
 
@@ -35,6 +37,10 @@ STRENGTH: dict[Kind, Strength] = {
     "iban": "strong",
     "customer_id": "strong",
 }
+
+# Rule of an email with "_" before it: "_george@example.net" is George's address in Markdown
+# italics, or somebody else's. Nothing in the text says which, so a person decides.
+SIMILAR = "similar"
 
 # Salutations in both supported languages. We don't ask for the person's gender (asking an
 # erasure requester for more personal data than needed is the wrong direction), so every form is
@@ -177,7 +183,7 @@ def phone_key(s: str, default_country: str = DEFAULT_COUNTRY) -> str:
 
 
 def iban_key(s: str) -> str:
-    return re.sub(r"\s", "", s).upper()
+    return re.sub(r"[\W_]", "", s).upper()
 
 
 def customer_id_key(s: str) -> str:
@@ -213,7 +219,7 @@ class Variant:
 
     @property
     def strength(self) -> Strength:
-        return STRENGTH[self.kind]
+        return "weak" if self.rule == SIMILAR else STRENGTH[self.kind]
 
 
 @dataclass
@@ -229,6 +235,8 @@ class Profile:
     # salutation is still matched; it only stops a wrong-gender salutation ("Mrs. Hernandez"
     # in Fred's ticket, likely a relative) from being raised by spreading (019).
     gender: str | None = None
+    # Similar addresses (see SIMILAR) that a person said are somebody else's.
+    not_emails: list[str] = field(default_factory=list)
     variants: list[Variant] = field(init=False)
 
     def __post_init__(self) -> None:
@@ -280,6 +288,9 @@ class Profile:
             out.append(_variant(grouped, "iban", "grouped"))
         for cid in self.customer_ids:
             out.append(_variant(cid, "customer_id", "given"))
+
+        for v in [v for v in out if v.kind == "email"]:  # last: a given address wins over this
+            out.append(_variant(f"_{v.text}", "email", SIMILAR))
 
         # Keep one variant per (kind, text); the first rule that produced it wins.
         seen: dict[tuple[str, str], Variant] = {}
@@ -342,7 +353,7 @@ class Profile:
         nothing, the run ends in E1's "nothing found" flow.
         """
         return [
-            f"phone {p!r} has no area code: it can't match anything written with an area code "
+            "a phone has no area code: it can't match anything written with one "
             "(0151 2215279, +49 151 2215279)"
             for p in self.phones
             if not _has_area_code(p)
@@ -354,10 +365,12 @@ class Profile:
 
     @property
     def weak_variants(self) -> list[Variant]:
-        return [v for v in self.variants if v.strength == "weak"]
+        """The name forms. A similar email is weak too, but no name: it is never matched fuzzily."""
+        return [v for v in self.variants if v.kind == "name"]
 
 
 # ---- input checks -------------------------------------------------------------------------
+# Their messages name the field, never its value: they may end up in a log (A17).
 
 MIN_PHONE_DIGITS = 6  # shorter is an extension or junk, and would match inside other numbers
 MIN_CUSTOMER_ID = 3  # "P01"; one or two characters would match all over ordinary text
@@ -401,22 +414,24 @@ def _clean_name(s: str | None, what: str) -> str | None:
         return None
     s = " ".join(clean(s).split())
     if not any(ch.isalpha() for ch in s):
-        raise ValueError(f"{what} {s!r} has no letters")
+        raise ValueError(f"{what} has no letters")
     return s
 
 
 def _clean_email(s: str) -> str:
     s = clean(s)
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", s):
-        raise ValueError(f"email {s!r} is not an email address")
+        raise ValueError("an email is not an email address (name@example.com)")
     return s
 
 
 def _clean_phone(s: str) -> str:
     s = clean(s)
+    if number_words.spans(s):
+        s = re.sub(r"[^\d+]", "", number_words.to_digits(s))
     digits = re.sub(r"\D", "", s)
     if len(digits) < MIN_PHONE_DIGITS:
-        raise ValueError(f"phone {s!r} has fewer than {MIN_PHONE_DIGITS} digits")
+        raise ValueError(f"a phone has fewer than {MIN_PHONE_DIGITS} digits")
     return s
 
 
@@ -425,16 +440,16 @@ def _has_area_code(phone: str) -> bool:
 
 
 def _clean_iban(s: str) -> str:
-    s = clean(s)
+    s = number_words.to_digits(clean(s))
     if not re.fullmatch(r"[A-Z]{2}\d{2}[A-Z0-9]{11,30}", iban_key(s)):
-        raise ValueError(f"iban {s!r} is not an IBAN")
+        raise ValueError("an iban is not an IBAN")
     return s
 
 
 def _clean_customer_id(s: str) -> str:
     s = clean(s)
     if len(s) < MIN_CUSTOMER_ID or not any(ch.isalnum() for ch in s):
-        raise ValueError(f"customer_id {s!r} is too short (at least {MIN_CUSTOMER_ID} characters)")
+        raise ValueError(f"a customer_id is too short (at least {MIN_CUSTOMER_ID} characters)")
     return s
 
 
@@ -490,6 +505,6 @@ def _phone_variants(phone: str) -> list[Variant]:
     if stripped.startswith(f"+{country_code} "):
         rest = stripped[len(country_code) + 2 :]
         out.append(_variant(f"0{rest}", "phone", "national"))
-    elif stripped.startswith("0") and not stripped.startswith("00") and " " in stripped:
+    elif stripped.startswith("0") and not re.match(r"0\W*0", stripped) and " " in stripped:
         out.append(_variant(f"+{country_code} {stripped[1:]}", "phone", "international"))
     return out

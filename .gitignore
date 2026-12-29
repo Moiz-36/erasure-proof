@@ -15,3 +15,6 @@ data/runtime/
 # Working notes on findings and risks: kept locally, not published.
 docs/FINDINGS.md
 second risk report.md
+
+# Claude Code agents and settings, local only
+.claude/

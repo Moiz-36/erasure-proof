@@ -201,7 +201,8 @@ The example's content hashes use a public demo key (`benchmark example-report`),
   backups are the operator's call, and some are kept for legal reasons. The report names them.
 - **After restoring a snapshot or backup, run `erasure-proof rescreen`.** A restore skips the
   upload gate and brings every erased person in it back. `rescreen` applies the suppression
-  list to the whole collection (a dry run first, then `--apply`), and you record it in the
+  list to the whole collection (a dry run first, then `--apply`) and drops the cached answers
+  built from what it removes. You record it in the
   erasure's report with `followup --event snapshot_restored=<name>` (COMPLIANCE C2).
 - **The suppression list is pseudonymous personal data.** It exists only so the erasure is
   honoured when the person's data is uploaded again, and holds the minimum for that: keyed
@@ -218,6 +219,11 @@ The example's content hashes use a public demo key (`benchmark example-report`),
   documents stay blocked until the block is lifted:
   `erasure-proof lift-suppression --email <their email> --ticket <ticket>`. Every entry sharing
   one of the given identifiers goes; a name alone is refused. It writes its own report.
+- **A similar email is a question, never a guess.** `_george@example.net` can be George's address
+  in italics or another person's. In a terminal, `erase --apply` shows both addresses and asks
+  yes or no before anything is erased (Enter means no), and the report records the answer without
+  the address. A script isn't asked: the email stays and waits for review. George's phone, IBAN or
+  customer ID in the same record settles it as his; his usual email there doesn't.
 - **The person is suppressed before anything is erased.** If a run dies halfway, they're
   suppressed but not fully erased, so the next `index` can't bring them back. Re-run the same
   `erase` to finish; it won't add them twice.
@@ -230,7 +236,9 @@ The example's content hashes use a public demo key (`benchmark example-report`),
   (`resumes_interrupted_run`). A leftover `.inprogress` file means a run with no report.
   If the interrupted run had already erased something and the re-run finds nothing left, the
   report closes as complete (once Verify passes), not "nothing found". If it died before
-  changing anything, "nothing found" is still treated as a possible typo.
+  changing anything, "nothing found" is still treated as a possible typo. Without any key
+  (`--no-suppress` and no content key) nobody can tell whose run it was, so that ticket can't be
+  finished: use a new one, which erases what is left.
 - **Point `--sources` at the RAG's copies, never at your system of record.** `--sources`
   redacts the files themselves. Invoices, contracts and other records a law says you must keep
   (GDPR Art. 17(3)(b); in Germany, for example, HGB §257 and AO §147) must not be altered.
@@ -264,7 +272,8 @@ The example's content hashes use a public demo key (`benchmark example-report`),
   an insider could replace the report with a consistent fake. Timestamping the root
   (OpenTimestamps) is planned for v0.2.
 - Source folders: text formats only (`.txt .md .csv .json .html .eml …`), up to 20 MB a file,
-  read as UTF-8, else Windows-1252, else Latin-1, and written back in the same encoding (B3).
+  read as UTF-8, or UTF-16/32 with a byte order mark, else Windows-1252, else Latin-1, and
+  written back in the same encoding (B3). A file in an encoding it can't tell is listed too.
   A PDF, Word file, symlink or larger file is listed in the report as not scanned, and the run
   is marked incomplete (021, T14).
 - The answers probe asks an LLM, and a planted document can tell it not to repeat contact

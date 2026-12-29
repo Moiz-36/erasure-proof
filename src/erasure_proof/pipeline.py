@@ -20,8 +20,8 @@ from erasure_proof.embed import Embedder
 from erasure_proof.errors import ErasureProofError
 from erasure_proof.find import Hit, anchored_docs, find
 from erasure_proof.profile import Profile
-from erasure_proof.records import DERIVED_FROM
-from erasure_proof.stores.base import Store
+from erasure_proof.records import DERIVED_FROM, Chunk
+from erasure_proof.stores.base import Store, cited_id
 from erasure_proof.stores.qdrant import QdrantStore
 from erasure_proof.verify import Generator, Verification, verify
 from erasure_proof.verify.names import Recogniser
@@ -61,6 +61,8 @@ class Run:
 
     # The real IDs of points this tool didn't create (G14), by chunk_id, for the report.
     point_ids: dict[str, str] = field(default_factory=dict)
+    # Records whose ID the data repeats (A7): (location, chunk_id) -> the ID as written there.
+    cited_ids: dict[tuple[str, str], str] = field(default_factory=dict)
 
     # Set when this run finishes one that was interrupted after it had changed
     # records (E24, 022: the user's decision). Finding nothing is then "already erased", not a
@@ -156,6 +158,7 @@ def erase_person(
     """
     t0 = time.perf_counter()
     load_model(embedder)  # F2: fail here, while nothing has been changed yet
+    vectors.check_vectors(embedder.dim)
     lossless = [s.location for s in stores if getattr(s, "lossless_delete", False)]
     run = Run(resumes_erasure=resuming)
     side_copies = [s for s in stores if s.location != vectors.location]
@@ -193,6 +196,7 @@ def erase_person(
         old_vectors |= vectors.get_vectors(acted)
         touched |= set(acted)
         run.point_ids |= vectors.foreign_ids(acted)
+        run.cited_ids |= _cited_ids(p, stores)
         p = erase.ask_near_copies(p, vectors.location, old_vectors)
 
         hashes = _hash_before(p, stores, content_hash) if content_hash else {}
@@ -252,6 +256,16 @@ def load_model(embedder: Embedder) -> None:
         ) from e
 
 
+def _cited_ids(p: erase.Plan, stores: Sequence[Store]) -> dict[tuple[str, str], str]:
+    store_at = {s.location: s for s in stores}
+    keys = {(x.location, x.chunk_id) for x in (*p.steps, *p.review)}
+    return {
+        (loc, cid): cited
+        for loc, cid in keys
+        if loc in store_at and (cited := cited_id(store_at[loc], cid)) != cid
+    }
+
+
 def _hash_before(
     p: erase.Plan, stores: Sequence[Store], content_hash: Callable[[str], str]
 ) -> dict[tuple[str, str], str]:
@@ -275,22 +289,31 @@ def _invalidate_late_derived(run: Run, stores: Sequence[Store]) -> None:
     still cache an answer from that chunk while the run is going on, after the chunk is gone,
     and Find would never see the link again. So, last thing: any entry whose sources include a
     chunk the run acted on is invalidated, and counted as deleted in the last round.
+
+    A4: so is an entry with a source that isn't there any more. A re-index replaced it, and nobody
+    can tell whose answer it was.
     """
     acted = {pair for r in run.rounds for pair in r.applied.deleted + r.applied.redacted}
     for store in stores:
         source = getattr(store, "derived_location", None)
         if source is None:
             continue
-        mine = {cid for loc, cid in acted if loc == source}
-        stale = [
-            c.chunk_id
-            for c in store.iter_chunks()
-            if mine & set(c.metadata.get(DERIVED_FROM, ()))
-            and (store.location, c.chunk_id) not in acted
-        ]
+        mine = {run.cited_ids.get((loc, cid), cid) for loc, cid in acted if loc == source}
+        entries = [c for c in store.iter_chunks() if (store.location, c.chunk_id) not in acted]
+        there = next((s for s in stores if s.location == source), None)
+        stale = stale_answers(entries, mine, there)
         if stale:
             store.delete_chunks(stale)
             run.rounds[-1].applied.deleted += [(store.location, cid) for cid in stale]
+
+
+def stale_answers(entries: Sequence[Chunk], gone: set[str], sources: Store | None) -> list[str]:
+    """IDs of the cached answers built from a chunk in `gone`, or from one `sources` lacks."""
+    cited = {c.chunk_id: set(c.metadata.get(DERIVED_FROM, ())) for c in entries}
+    if sources is not None and any(cited.values()):
+        there = {cited_id(sources, c.chunk_id) for c in sources.iter_chunks()}
+        gone = gone | (set().union(*cited.values()) - there)
+    return [entry for entry, ids in cited.items() if ids & gone]
 
 
 def compaction(store) -> tuple[bool, str]:

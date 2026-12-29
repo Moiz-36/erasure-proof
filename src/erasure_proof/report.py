@@ -37,19 +37,20 @@ import re
 import socket
 import tempfile
 import uuid
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
 
+from erasure_proof import number_words
 from erasure_proof.erase import NEAR_COPY_THRESHOLD
-from erasure_proof.find.content import find_in_text
+from erasure_proof.find.content import NUMBER_SEP, find_in_text
 from erasure_proof.pipeline import Run
-from erasure_proof.profile import Profile
+from erasure_proof.profile import Profile, iban_key, name_key
 from erasure_proof.stores.qdrant import point_id
-from erasure_proof.suppress import EMAIL_SHAPE, IBAN_SHAPE
+from erasure_proof.suppress import EMAIL_SHAPE
 from erasure_proof.verify import SIMILARITY_THRESHOLD
 from erasure_proof.verify.names import has_strong
 
@@ -231,6 +232,10 @@ def begin_journal(
     """
     earlier = read_journal(out_dir, ticket_id)
     if earlier is not None:
+        if not earlier.get("changed"):
+            # A5: that run never touched anyone. Whoever this one is for is who a later run must
+            # match; the first may have been a typo.
+            _update_journal(out_dir, ticket_id, person=list(person))
         return earlier
     path = journal_path(out_dir, ticket_id)
     data = {
@@ -241,10 +246,17 @@ def begin_journal(
         "person": list(person),
     }
     out_dir.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(JOURNAL_SUFFIX + ".tmp")
-    tmp.write_text(json.dumps(data), encoding="utf-8")
-    os.replace(tmp, path)
+    _write_journal(path, data)
     return None
+
+
+def _write_journal(path: Path, data: dict) -> None:
+    tmp = path.with_suffix(JOURNAL_SUFFIX + ".tmp")
+    with tmp.open("w", encoding="utf-8") as f:
+        f.write(json.dumps(data))
+        f.flush()
+        os.fsync(f.fileno())  # a power cut after the first delete must not lose it
+    os.replace(tmp, path)
 
 
 def read_journal(out_dir: Path, ticket_id: str) -> dict | None:
@@ -273,10 +285,7 @@ def mark_incomplete(out_dir: Path, ticket_id: str, report_id: str) -> None:
 
 def _update_journal(out_dir: Path, ticket_id: str, **new: Any) -> None:
     path = journal_path(out_dir, ticket_id)
-    data = {**json.loads(path.read_text(encoding="utf-8")), **new}
-    tmp = path.with_suffix(JOURNAL_SUFFIX + ".tmp")
-    tmp.write_text(json.dumps(data), encoding="utf-8")
-    os.replace(tmp, path)
+    _write_journal(path, {**json.loads(path.read_text(encoding="utf-8")), **new})
 
 
 def end_journal(out_dir: Path, ticket_id: str) -> None:
@@ -359,6 +368,7 @@ def from_run(
     received: date | None = None,
     resumed: Mapping[str, str] | None = None,
     suppressed: bool = False,
+    similar_emails: Sequence[bool] = (),
 ) -> Report:
     """Build and close the report of one erasure run.
 
@@ -367,8 +377,10 @@ def from_run(
     `id_key`: keys the hash that replaces an ID containing an identifier: the content key, so
     the company can confirm which file an entry was (DECISIONS.md 005.4). Without one, a
     random key per report.
+    `similar_emails`: for each address with "_" before the person's, whether the operator said it is
+    theirs too. The address itself is never written.
     """
-    scrub = _Scrubber(profile, id_key, run.point_ids)
+    scrub = _Scrubber(profile, id_key, run.point_ids, run.cited_ids)
     r = start(
         scrub(ticket_id, "ticket_id"),
         content_key_id=key_id(id_key) if id_key else None,
@@ -382,6 +394,9 @@ def from_run(
         ),
         suppressed=suppressed,
     )
+    for theirs in similar_emails:
+        decision = "this person" if theirs else "another person"
+        r.add("similar_email", {"decision": decision, "decided_by": "operator"})
     for n, rnd in enumerate(run.rounds, 1):
         for s in rnd.plan.steps:
             data = {
@@ -573,8 +588,12 @@ def gaps(run: Run, has_content_key: bool) -> list[dict]:
     return out
 
 
-_INTERNATIONAL = re.compile(r"\+\d(?:[\s/().-]{0,3}\d){6,}")
-_NATIONAL = re.compile(r"\(?0\d(?:[\s/().-]{0,3}\d){5,}")
+# The first four are written together: with a gap, "on 20 December …" has the shape of an IBAN.
+_IBAN = re.compile(
+    rf"(?<![A-Z0-9])[A-Z]{{2}}\d{{2}}(?:{NUMBER_SEP}[A-Z0-9]){{11,30}}", re.IGNORECASE
+)
+_INTERNATIONAL = re.compile(rf"\+(?:{NUMBER_SEP}\d){{7,}}")
+_NATIONAL = re.compile(rf"\(?0(?:{NUMBER_SEP}\d){{6,}}")
 
 
 def _looks_personal(text: str) -> str | None:
@@ -583,10 +602,11 @@ def _looks_personal(text: str) -> str | None:
     there is: snapshot names are full of dates and times."""
     if EMAIL_SHAPE.search(text):
         return "an email address"
+    text = number_words.to_digits(text)
     if _INTERNATIONAL.search(text) or _NATIONAL.fullmatch(text.strip()):
         return "a phone number"
-    for m in IBAN_SHAPE.finditer(text):
-        raw = m.group().replace(" ", "").upper()
+    for m in _IBAN.finditer(text):
+        raw = iban_key(m.group())
         for n in range(15, len(raw) + 1):
             digits = "".join(str(int(ch, 36)) for ch in raw[4:n] + raw[:4])
             if int(digits) % 97 == 1:
@@ -682,6 +702,9 @@ class VerifiedReport:
     previous_root: str | None = None
 
 
+_FIELDS = {"seq", "type", "ts", "data", "prev", "hash"}
+
+
 def verify_report(path: Path, expected_root: str | None = None) -> VerifiedReport:
     """Check the chain. With `expected_root` (the copy that was sent out), also that this is
     the original, not a consistent rewrite."""
@@ -697,12 +720,17 @@ def verify_report(path: Path, expected_root: str | None = None) -> VerifiedRepor
             continue
         try:
             e = json.loads(line)
-        except json.JSONDecodeError:
+            as_written = canonical(e) == line.rstrip("\r")
+        except (ValueError, RecursionError):
             problems.append(f"line {i + 1}: not JSON")
             continue
         if not isinstance(e, dict) or not isinstance(e.get("data", {}), dict):
             problems.append(f"line {i + 1}: not a report entry")
             continue
+        if not as_written or e.keys() != _FIELDS:
+            # A18: the hash covers what the fields say, not what else is on the line. A repeated
+            # field shows a reader one value and the hash another.
+            problems.append(f"line {i + 1}: fields added, missing, repeated or rewritten")
         entries.append(e)
     if not entries:
         return VerifiedReport(False, ["empty report"])
@@ -712,10 +740,13 @@ def verify_report(path: Path, expected_root: str | None = None) -> VerifiedRepor
             problems.append(f"entry {i}: seq {e.get('seq')} out of order")
         if e.get("prev") != prev:
             problems.append(f"entry {i}: does not link to the entry before it")
-        want = entry_hash(
-            e.get("prev", ""), e.get("seq"), e.get("type"), e.get("ts"), e.get("data")
-        )
-        if e.get("hash") != want:
+        try:
+            want = entry_hash(
+                e.get("prev", ""), e.get("seq"), e.get("type"), e.get("ts"), e.get("data")
+            )
+        except (TypeError, UnicodeEncodeError):  # no report this tool wrote has such a value
+            want = None
+        if want is None or e.get("hash") != want:
             problems.append(f"entry {i}: hash does not match its content")
         prev = e.get("hash", "")
     head, last = entries[0], entries[-1]
@@ -741,28 +772,79 @@ def verify_report(path: Path, expected_root: str | None = None) -> VerifiedRepor
 
 
 def assert_no_identifiers(entries: Sequence[dict], profile: Profile) -> None:
-    """Refuse a report that contains any of the person's identifiers, in any field."""
-    text = "\n".join(canonical(e["data"]) for e in entries)
+    """Refuse a report that contains any of the person's identifiers, in any field.
+
+    Except what the tool made up itself (A12): a customer ID like "2026" is part of many a date or
+    random ID, and refusing then loses the report of an erasure that did happen.
+    """
+    text = "\n".join(_given_texts([e["data"] for e in entries]))
     if find_in_text(text, profile) or has_strong(text, profile):
         raise ReportError("the report would contain the person's identifiers; not written")
 
 
 # ---- helpers ------------------------------------------------------------------------------
 
+_MADE_BY_THE_TOOL = {
+    "content_hash",
+    "content_key_id",
+    "finishes_incomplete_report",
+    "format",
+    "point_id",  # another tool's point ID is scrubbed before it gets here
+    "previous_report_id",
+    "previous_root",
+    "report_id",
+    "request_received",
+    "started",
+    "tool",
+}
+
+
+def _given_texts(value: Any) -> Iterator[str]:
+    """Every text in the report that came from outside: IDs, paths, names, messages."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, Mapping):
+        for k, v in value.items():
+            if k not in _MADE_BY_THE_TOOL:
+                yield from _given_texts(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from _given_texts(v)
+
+
+def names_in_id(value: str, profile: Profile) -> bool:
+    """Is the person's name in this ID or file name, where words aren't separated as in a text
+    (A11)? "fred_hernandez.txt", "FredHernandez2024.txt", "hernandez-f.txt"."""
+    words = re.sub(r"(?<=[^\W\d_A-Z])(?=[A-Z])|[\W\d_]+", " ", value)
+    if any(m.variant.strength == "weak" for m in find_in_text(words, profile, fuzzy=False)):
+        return True
+    letters = name_key(words).replace(" ", "")
+    full = [v for v in profile.weak_variants if v.rule.split("+")[0] in ("given", "reversed")]
+    return any(v.key.replace(" ", "") in letters for v in full)
+
 
 class _Scrubber:
     """Replace any ID that contains one of the person's identifiers by a keyed hash."""
 
     def __init__(
-        self, profile: Profile, key: bytes | None, point_ids: Mapping[str, str] | None = None
+        self,
+        profile: Profile,
+        key: bytes | None,
+        point_ids: Mapping[str, str],
+        cited_ids: Mapping[tuple[str, str], str],
     ) -> None:
         self.profile = profile
-        self.point_ids = point_ids or {}  # G14: of points this tool didn't create
+        self.point_ids = point_ids  # G14: of points this tool didn't create
+        self.cited_ids = cited_ids  # A7: of records whose ID the data repeats
         self.key = key or os.urandom(32)  # without a key: unlinkable, still unique per run
         self.replaced = 0
 
     def __call__(self, value: str, what: str) -> str:
-        if not (find_in_text(value, self.profile) or has_strong(value, self.profile)):
+        if not (
+            find_in_text(value, self.profile)
+            or has_strong(value, self.profile)
+            or names_in_id(value, self.profile)
+        ):
             return value
         self.replaced += 1
         data = f"{what}\x00{value}".encode("utf-8", "surrogatepass")
@@ -770,14 +852,16 @@ class _Scrubber:
         return f"id-hmac:{digest[:32]}"
 
     def location(self, location: str, chunk_id: str, vectors_location: str) -> dict[str, str]:
-        scrubbed = self(chunk_id, "chunk_id")
+        written = self.cited_ids.get((location, chunk_id), chunk_id)
+        scrubbed = self(written, "chunk_id")
         out = {"location": self(location, "location"), "chunk_id": scrubbed}
         # The point ID is uuid5(public namespace, chunk_id): no text survives, but anyone who
         # guesses the chunk ID can recompute it. So it is written only when the chunk ID itself
         # could be written: for a scrubbed ID it would be a hash of the identifier (attack
         # report #2, 2026-12-08). The keyed chunk_id hash already lets the company find it.
-        if location == vectors_location and scrubbed == chunk_id:
-            out["point_id"] = self.point_ids.get(chunk_id) or point_id(chunk_id)
+        if location == vectors_location and scrubbed == written:
+            foreign = self.point_ids.get(chunk_id)
+            out["point_id"] = self(foreign, "point_id") if foreign else point_id(chunk_id)
         return out
 
 

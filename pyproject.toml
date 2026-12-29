@@ -35,6 +35,22 @@ testpaths = ["tests"]
 line-length = 100
 target-version = "py312"
 
+[tool.ruff.lint]
+extend-select = [
+    "B",      # likely bugs
+    "BLE",    # blind except: a hidden failure here can mean a false "complete"
+    "I",      # import order
+    "PGH",    # a noqa or type: ignore must name its rule
+    "RET",    # needless assignments and else branches before a return
+    "RUF100", # a noqa that is no longer needed
+    "T20",    # print: output goes through ui.py, which keeps personal data out of logs
+    "UP",     # outdated syntax
+]
+
+[tool.ruff.lint.per-file-ignores]
+"benchmark/*" = ["T20"]
+"docs/demo/*" = ["T20"]
+
 [tool.uv.sources]
 en-core-web-md = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_md-3.8.0/en_core_web_md-3.8.0-py3-none-any.whl" }
 de-core-news-md = { url = "https://github.com/explosion/spacy-models/releases/download/de_core_news_md-3.8.0/de_core_news_md-3.8.0-py3-none-any.whl" }
@@ -44,6 +60,7 @@ demo = [
     "pillow>=13.0.0",
 ]
 dev = [
+    "hypothesis>=6.179.0",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]

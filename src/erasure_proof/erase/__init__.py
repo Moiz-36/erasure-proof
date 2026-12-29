@@ -32,6 +32,7 @@ from typing import Literal
 from erasure_proof.embed import Embedder
 from erasure_proof.find import anchored_docs
 from erasure_proof.find.hits import Hit
+from erasure_proof.profile import SIMILAR
 from erasure_proof.records import Chunk, Path, payload_fields, with_fields
 from erasure_proof.stores.base import Store
 
@@ -193,6 +194,11 @@ def plan(
             action, reason = "delete", "no span to redact"
         else:
             action, reason = "redact", "mentions the person"
+            if (location, chunk_id) not in approved:
+                # Unlike a name, a similar email isn't settled by the person's own email beside it.
+                unsettled = [h for h in hs if h.rule == SIMILAR and h.confidence == "review"]
+                out.review += unsettled
+                hs = [h for h in hs if h not in unsettled]
         out.steps.append(Step(location, chunk_id, doc_id, action, reason, tuple(hs)))
     return out
 

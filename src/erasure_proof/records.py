@@ -26,6 +26,9 @@ class Chunk:
     text: str
     metadata: dict[str, Any] = field(default_factory=dict)
 
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "owner_id", _owner(self.owner_id))
+
     def to_payload(self) -> dict[str, Any]:
         return {
             "chunk_id": self.chunk_id,
@@ -52,6 +55,15 @@ class Chunk:
             text=payload["text"],
             metadata=metadata,
         )
+
+
+def _owner(value: Any) -> str | None:
+    """An owner tag as text. Loaders write numbers (A15), and "" where nobody is tagged (A20)."""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)  # 77.0: one missing owner makes a whole column floats
+    if value is not None and not isinstance(value, str | int | float):
+        raise ErasureProofError(f"its owner_id is a {type(value).__name__}, not text or a number")
+    return None if value is None or not str(value).strip() else str(value)
 
 
 # Where a string sits in a chunk's metadata: ("people", 0, "mail"). () means the chunk's text.

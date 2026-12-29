@@ -1493,14 +1493,17 @@ All test-first in `tests/test_findings.py` (`test_E<n>_*`). The choices worth ch
 3. **International email domains** match in both forms, `müller.de` ↔ `xn--mller-kva.de`
    (E7).
 4. **Customer IDs** allow one separator between characters (`P01` = `P-01` = `P 01`), never
-   inside a longer ID (`P-012`, `P010`) (E8). The suppression gate's customer-ID tokens are
-   unchanged, so old entries still match.
+   inside a longer ID (`P-012`, `P010`) (E8). The suppression gate stores a second token without
+   the separators beside the old one, so it follows the same rule and old entries still match.
 5. **Escapes are decoded for matching, everywhere** (E12–E14): JSON `ü`, HTML `&uuml;` /
    `&#64;`, and quoted-printable `=C3=BC` or a soft line break. Each maps back to the whole
    escape, so a redaction removes it. **The cost:** quoted-printable runs are decoded in every
-   text, not only `.eml`. Upper-case hex only, so ordinary `x=40` is rare, and a stray decode
-   can only ever create a match on the person's own identifier. Alternative: decode per file
-   type only, which would miss QP text that ended up in the vector store or query log.
+   text, not only `.eml`. Upper-case hex only, so ordinary `x=40` is rare. **A stray decode can
+   also hide an identifier:** in `IBAN=DE67…`, `=DE` reads as a code and the IBAN is gone. So
+   ambiguous codes are searched both decoded and as written, and a match in either counts. HTML
+   codes have one meaning and are always decoded: `a&#46;fred@…` is `a.fred@…`, someone else.
+   Alternative: decode per file type only, which would miss QP text that ended up in the vector
+   store or query log.
 6. **Base64 email bodies are listed, not decoded** (E14): the headers are scanned, the file is
    `not_scanned`, and the run is incomplete. Redacting inside base64 means re-encoding the
    part, which is a bigger change than this finding warranted.
@@ -1648,6 +1651,35 @@ says so.
 **Not covered:** someone who can write to the suppression list can still *remove* entries.
 Qdrant's Windows build can't delete old segment files at all ("Failed to remove segment" in its
 log), so the bytes on disk were not re-measured for G18; that needs Docker or Linux.
+
+---
+
+## 026 — A similar email is a question, and how an IBAN or phone may be written
+
+**Status:** Decided by the user (2026-12-28; separators and number words 2026-12-29).
+Tests: `tests/test_lookalikes.py`.
+
+**The problem.** `_george@example.net` can be George's address in Markdown italics, or belong to
+another person. Nothing in the text says which. Erasing it could destroy someone else's data;
+ignoring it silently could leave George's behind in a run that says `complete`.
+
+| # | Choice | Built | Alternative, and why not |
+|---|---|---|---|
+| 026.1 | An email with `_` before the person's address | In a terminal, `erase --apply` shows both addresses and **asks yes or no before anything is erased**. Enter means no | Strip the `_` and erase: could erase another person |
+| 026.2 | The same, in a script | Not asked (020). The email stays, and the run ends `complete_pending_review` | Fail the run: one odd address would block every scheduled erasure |
+| 026.3 | George's phone, IBAN or customer ID in the **same record** | Settles it: the email is his, no question | His usual email settles it too: two addresses side by side are often two people |
+| 026.4 | IBAN and phone separators: one rule for both | **Any** sign counts as the same separator (space, dot, comma, dash, slash, `_`, `:`, `\|` …), up to five in a row, plus one line break. In the text, at the upload check and as typed. Every digit still has to fit, and a `+` starts another number | A list of allowed signs, as before: each check found one more that was missing, and the run said `complete` |
+| 026.5 | The same shapes in a follow-up note (025.4) | Refused with any of these separators | Spaces only, as before: `DE67-3562…` got into a closed report |
+| 026.6 | Numbers in words | German and English words count as digits in a phone or IBAN: `null eins fünf eins`, `einundfünfzig`, `zero one fifty-one`. In the text, at the upload check, as typed and in follow-up notes | In names, emails and customer IDs too: `a ten percent discount` would become customer `A10` |
+| 026.7 | More than five signs in a row | Not matched: a real system doesn't write a number that way | No limit: digits far apart in a text would be joined into one number |
+
+An answer of no counts for that address in every record of the run. The report records each
+answer, never the address. `_` **after** the address (`…@example.net_backup`) needs no question:
+a domain can't contain `_`, so the address ends there.
+
+**Not covered:** more than five signs in a row (`0151      221`) and words the list in
+`number_words.py` doesn't hold ("null hunderteinundfünfzig"), and customer IDs in words
+("P null eins") are still missed (`tests/test_known_gaps.py`).
 
 ---
 

@@ -11,6 +11,7 @@ Read-only: doctor never creates a collection, a key file or a log.
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import socket
 from dataclasses import dataclass
@@ -171,19 +172,25 @@ def compaction_settings(collection: str, optimizer_config) -> Check:
     Then the collection vacuums on almost every write, which slows the RAG app down. The next
     erasure puts Qdrant's defaults back; this says so, with the command to do it now.
     """
-    from erasure_proof.stores.qdrant import QDRANT_DEFAULTS, left_lowered
+    from erasure_proof.stores.qdrant import PAYLOADS_WERE_ON_DISK, QDRANT_DEFAULTS, left_lowered
 
     name = f"compaction settings {collection!r}"
     if not left_lowered(optimizer_config):
         return Check(name, "ok", f"deleted_threshold {optimizer_config.deleted_threshold}")
     threshold, minimum = QDRANT_DEFAULTS
+    was_on_disk = PAYLOADS_WERE_ON_DISK.get(optimizer_config.deleted_threshold)
+    params = (
+        ""
+        if was_on_disk is None
+        else f', "params": {{"on_disk_payload": {json.dumps(was_on_disk)}}}'
+    )
     return Check(
         name,
         "warn",
         "still lowered by an erasure that was stopped mid-compaction: every write vacuums",
         f"PATCH /collections/{collection} with "
         f'{{"optimizers_config": {{"deleted_threshold": {threshold}, '
-        f'"vacuum_min_vector_number": {minimum}}}}} (or your own values); the next erasure '
+        f'"vacuum_min_vector_number": {minimum}}}{params}}} (or your own values); the next erasure '
         "also restores these defaults",
     )
 
