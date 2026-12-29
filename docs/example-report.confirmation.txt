@@ -1,5 +1,5 @@
-Erasure report 6cddc0cb-bf3d-42f6-959e-f16e32e6503e for request DSR-EXAMPLE-0001
-Root hash: e6bfd79e51fd4dda6de1bb25f57c50a02ef3fb421ec02af41255e67170b5b599
+Erasure report ccbcd575-05c0-477e-97b4-cc542e272bc4 for request DSR-EXAMPLE-0001
+Root hash: 480c93bd70cb71a018ff6a296835b697f80292b3bc6e92572af30b6977a51268
 
 Keep this. It identifies the original deletion report: if the report is ever questioned, this hash shows which version is genuine.
 

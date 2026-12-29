@@ -23,6 +23,7 @@ in `DEMO_QDRANT`).
 ## Results (2,000 synthetic documents, 50 erasure requests, every store)
 
 Measured against the generator's ground truth, never against the tool's own checks (006).
+Last measured on 2026-12-29.
 
 | Strategy | Still there, all four stores | Vector DB | Source files | Query log | Answer cache |
 |---|---|---|---|---|---|
@@ -151,14 +152,14 @@ and its confirmation says 12 records (with one open near-copy question) await re
 [docs/example-report.confirmation.txt](docs/example-report.confirmation.txt). One action entry:
 
 ```json
-{"seq": 1, "type": "action", "ts": "2026-12-10T12:31:54+00:00",
+{"seq": 1, "type": "action", "ts": "2026-12-29T13:34:27+00:00",
  "data": {"round": 1, "location": "qdrant:benchmark", "chunk_id": "doc-1683#0",
           "point_id": "16fea215-8b13-5265-965b-8b02b5a91963",
           "action": "delete", "reason": "person owns the document",
           "matches": [{"source": "content", "kind": "email", "rule": "given", "confidence": "high"},
                       {"source": "metadata", "kind": "customer_id", "rule": "owner_tag", "confidence": "high"}, "..."],
           "content_hash": "494b634b…"},
- "prev": "71adf890…", "hash": "41bf0ab4…"}
+ "prev": "fd108634…", "hash": "2836ded2…"}
 ```
 
 The example's content hashes use a public demo key (`benchmark example-report`), never a real one.
